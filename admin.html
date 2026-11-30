@@ -326,6 +326,9 @@ body.live-compact .stat-btn .sb-plus{display:none;}
   body.live-compact .scoreboard .team-block div[style*="font-size:12px"]{font-size:10px !important;}
   body.live-compact .scoreboard button[onclick^="shotClockQuickReset"],body.live-compact #shot-pause-btn{min-width:60px !important;}
 }
+/* a view-only / out-of-control tab: the tracker cannot be tapped (so nobody keeps entering points that never reach the scoreboard) */
+body.ct-readonly #track-content, body.ct-readonly #clocks-panel, body.ct-readonly #sticky-scorebar button, body.ct-readonly #pregame-checklist{pointer-events:none;opacity:.5;}
+#clock-paused-note{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:92vw;background:#92400e;color:#fff;font-size:14px;font-weight:800;padding:12px 18px;border-radius:12px;z-index:99999;box-shadow:0 6px 24px rgba(0,0,0,.5);text-align:center;display:none;}
 </style>
 <style id="live-layout-css">
 /* ── Live Tracking: players are compact tiles laid out side by side (2 across on a phone, more on wider screens) ── */
@@ -737,8 +740,15 @@ BYE: Ohana, AIM
   ⚠️ A previous game finish may not have fully saved. Tap here to retry it now.
 </div>
 
-<div id="session-lost-banner" style="display:none;position:fixed;top:0;left:0;right:0;background:#3a2a6a;color:#fff;text-align:center;font-size:13px;font-weight:700;letter-spacing:1px;padding:8px;z-index:1001;">
-  ⚠️ Another tab/device has taken over as the active session — this tab is now read-only. <button onclick="reclaimSession()" style="margin-left:8px;padding:4px 12px;border-radius:6px;background:#fff;color:#3a2a6a;border:none;font-weight:700;cursor:pointer;">Use This Tab Instead</button>
+<div id="session-lost-banner" style="display:none;position:fixed;top:0;left:0;right:0;background:#3a2a6a;color:#fff;text-align:center;font-size:14px;font-weight:800;letter-spacing:.5px;padding:10px;z-index:100001;box-shadow:0 2px 12px rgba(0,0,0,.5);">
+  👀 VIEW ONLY — another device is running this game right now. Nothing you tap here is sent. <button onclick="reclaimSession()" style="margin-left:8px;padding:6px 14px;border-radius:6px;background:#fff;color:#3a2a6a;border:none;font-weight:800;cursor:pointer;">Take over</button>
+</div>
+<div id="session-lost-overlay" style="display:none;position:fixed;inset:0;z-index:100000;background:rgba(12,10,24,.94);color:#fff;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:14px;">
+  <div style="font-size:46px;line-height:1;">⚠️</div>
+  <div style="font-size:26px;font-weight:900;letter-spacing:1px;">ANOTHER DEVICE TOOK OVER</div>
+  <div style="font-size:15px;max-width:440px;line-height:1.55;color:#ddd;">This device is no longer sending the score or the clock to the scoreboard. Anything you tap here will <b>not</b> show up. If you are the scorekeeper, take control back now.</div>
+  <button onclick="reclaimSession()" style="margin-top:6px;padding:14px 28px;border-radius:10px;background:#FF4500;color:#fff;border:none;font-size:17px;font-weight:900;cursor:pointer;">Take back control</button>
+  <button onclick="dismissLostOverlay()" style="padding:8px 18px;border-radius:8px;background:transparent;color:#aaa;border:1px solid #555;font-size:13px;font-weight:700;cursor:pointer;">Just view</button>
 </div>
 
 <!-- SETUP -->
@@ -1586,12 +1596,21 @@ BYE: Ohana, AIM
   <div class="card" style="margin-bottom:1.5rem;">
     <div class="card-header"><h3>📺 Live Stream URL</h3></div>
     <div class="card-body">
-      <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Set the stream URL that auto-loads for players. Supports YouTube, Twitch, or any embed URL.</p>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Set the stream link. Everyone sees it at the top of the <strong>Live</strong> tab, with the score on top of the video. Supports YouTube, Twitch, or any embed URL. (In YouTube Studio, keep “Allow embedding” on.)</p>
       <div class="input-row">
         <input type="text" id="stream-url-admin" placeholder="https://youtube.com/watch?v=... or https://twitch.tv/channel" style="flex:1;"/>
         <button class="btn btn-orange" onclick="saveStreamURL()">💾 Save</button>
         <button class="btn btn-ghost" onclick="clearStreamURL()">✕ Clear</button>
       </div>
+      <div class="input-row" style="margin-top:10px;align-items:center;">
+        <label for="stream-delay-admin" style="font-size:13px;color:var(--muted);">Score delay (seconds)</label>
+        <input type="number" id="stream-delay-admin" min="0" max="120" step="1" value="10" style="width:90px;"/>
+      </div>
+      <div class="input-row" style="margin-top:10px;align-items:center;">
+        <label for="stream-pos-admin" style="font-size:13px;color:var(--muted);">Score bar position</label>
+        <select id="stream-pos-admin" style="min-width:230px;"><option value="left">Bottom left (keeps the right side free)</option><option value="center">Bottom centre</option></select>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:6px;">YouTube’s video runs a few seconds behind the real game, so the score on top of it is held back by this many seconds to match. Do a test stream and adjust — viewers can also nudge it themselves. Bottom left leaves the right side clear for a camera app’s own overlay (BallerCam puts its score there). Press Save after changing the delay or the position.</p>
       <div id="stream-url-current" style="margin-top:10px;font-size:13px;color:var(--muted);"></div>
     </div>
   </div>
@@ -2335,6 +2354,7 @@ function timerUpdate(){
 }
 
 function timerStart(){
+  var _cpn=document.getElementById('clock-paused-note'); if(_cpn) _cpn.style.display='none';
   if(timerRunning) return;
   timerRunning = true;
   unlockHornAudio(); // unlock audio now, on a real tap, so the horn can fire later without another gesture
@@ -2994,27 +3014,60 @@ if(db){
 }
 
 // ── Single-session lock ──
-// Only the most-recently-opened admin tab is allowed to write. Any older
-// tab left open in the background (forgotten iPad session, old browser
-// tab, etc.) automatically stops writing the instant a newer one claims
-// the session — instead of silently clobbering it every few seconds.
-var SESSION_ID = 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+// Only ONE admin tab/device may control a game. A tab that is already running it is never taken over silently: a newly opened tab starts
+// VIEW-ONLY while the running tab is alive (that tab sends a heartbeat every 10 s) and the person taps "Take over" if they really mean to switch.
+// A tab left over from earlier (no heartbeat for 35 s — closed, asleep, offline) is taken over automatically, as before. Reloading the same tab
+// keeps its identity (it is stored for the tab), so a refresh never makes it look like a "new device".
+var SESSION_FRESH_MS = 35000, _srvOff = 0, _lostControl = false, _sessionDecided = false;
+var SESSION_ID = (function(){
+  var s=null; try{ s=sessionStorage.getItem('ct_admin_session'); }catch(e){}
+  if(!s){ s='sess_'+Date.now()+'_'+Math.random().toString(36).slice(2); try{ sessionStorage.setItem('ct_admin_session',s); }catch(e){} }
+  return s;
+})();
 var isActiveSession = true;
+function srvNow(){ return Date.now()+_srvOff; }                                   // the database's clock, so devices with a wrong clock still agree
+function _sessionPayload(){ var t=srvNow(); return { id: SESSION_ID, claimedAt: t, seen: t }; }
+function _applySessionUI(){
+  var ro=!isActiveSession;
+  document.body.classList.toggle('ct-readonly', ro);                              // a read-only tab cannot be tapped (see the style rule)
+  var vb=document.getElementById('session-lost-banner'), ov=document.getElementById('session-lost-overlay');
+  if(vb) vb.style.display=(ro && !_lostControl)?'block':'none';
+  if(ov) ov.style.display=(ro && _lostControl)?'flex':'none';
+}
+function dismissLostOverlay(){ _lostControl=false; _applySessionUI(); }
 if(db){
-  db.ref(ctPath('activeSession')).set({ id: SESSION_ID, claimedAt: Date.now() });
-  db.ref(ctPath('activeSession')).on('value', function(s){
-    var v = s.val();
-    var wasActive = isActiveSession;
-    isActiveSession = !v || v.id === SESSION_ID;
-    var banner = document.getElementById('session-lost-banner');
-    if(banner) banner.style.display = isActiveSession ? 'none' : 'block';
-    if(wasActive && !isActiveSession){
-      console.warn('This tab lost the active session to a newer tab — writes are now paused.');
-    }
+  db.ref('.info/serverTimeOffset').on('value', function(s){ _srvOff = s.val()||0; });
+  var _sessRef = db.ref(ctPath('activeSession'));
+  _sessRef.once('value').then(function(s){
+    var v=s.val(), age=v?(srvNow()-(v.seen||v.claimedAt||0)):Infinity;
+    if(v && v.id!==SESSION_ID && age<SESSION_FRESH_MS){ isActiveSession=false; }   // someone is running the game right now: look, don't touch
+    else { _sessRef.set(_sessionPayload()); }
+    _sessionDecided=true; _applySessionUI();
   });
+  _sessRef.on('value', function(s){
+    if(!_sessionDecided) return;
+    var v=s.val(), wasActive=isActiveSession;
+    isActiveSession = !v || v.id === SESSION_ID;
+    if(wasActive && !isActiveSession){
+      _lostControl=true;                                                          // we WERE running it and someone else took over: stop everything and say so loudly
+      console.warn('This tab lost the active session to another tab/device — writes are now paused.');
+      try{ if(timerRunning) timerStop(); if(shotClockRunning) shotClockStop(); }catch(e){}
+    }
+    if(isActiveSession) _lostControl=false;
+    _applySessionUI();
+  });
+  setInterval(function(){ if(isActiveSession && _sessionDecided) _sessRef.child('seen').set(srvNow()); }, 10000);   // "I am still here"
 }
 function reclaimSession(){
-  if(db) db.ref(ctPath('activeSession')).set({ id: SESSION_ID, claimedAt: Date.now() });
+  if(!db) return;
+  _lostControl=false; db.ref(ctPath('activeSession')).set(_sessionPayload());
+  // Taking over mid-game: whoever was counting the clock is no longer doing it, so pause it (tap ▶ when play resumes) instead of
+  // leaving the scoreboard to run on by itself with nobody in charge.
+  if(game && !timerRunning){
+    fbSetQuiet(ctPath('game/clock'),{seconds: timerSeconds, running: false});
+    if(!shotClockRunning) fbSetQuiet(ctPath('game/shotClock'),{seconds: shotClockSeconds, running: false, off: shotClockOff});
+    showClockPausedNote('You took over scorekeeping, so the clock was PAUSED.');
+  }
 }
 
 var STATS=[
@@ -3093,7 +3146,7 @@ var _savingLive=false;
 // then writes the clock, and the clock write used to undo the new half before it was ever saved). Those writes only touch their own small
 // piece of the game, so the echo of them is ignored, exactly like the echo of a save.
 function fbSetQuiet(path,val){
-  if(!db) return;
+  if(!db || !isActiveSession) return;                // a tab that is not in control must not write a stale clock either
   var prev=_savingLive; _savingLive=true;
   try{ db.ref(path).set(val); } finally { _savingLive=prev; }
 }
@@ -3276,13 +3329,22 @@ fbListen(ctPath('game'), handleGameUpdate);
 // nothing keeps updating it for 2.5 s, whoever was running it is gone — pause it. Otherwise the scoreboard keeps
 // counting down on its own and fires the horn with nobody in charge. (A device that really is running the clock
 // rewrites it every second, so it is left alone.)
-var _clockReads=0, _shotReads=0;
+var _clockReads=0, _shotReads=0, _staleClockT=null, _staleShotT=null;
+// Shown when the page was reloaded mid-game and the clock was paused for safety (otherwise the scoreboard clock just looks "stuck").
+function showClockPausedNote(why){
+  var n=document.getElementById('clock-paused-note');
+  if(!n){ n=document.createElement('div'); n.id='clock-paused-note'; n.onclick=function(){ n.style.display='none'; }; document.body.appendChild(n); }
+  n.innerHTML='⏸ '+(why||'The clock was PAUSED — this page just reloaded and nothing was running it.')+'<br>Tap ▶ when play resumes. <span style="opacity:.8;font-weight:600;">(tap to dismiss)</span>';
+  n.style.display='block'; clearTimeout(n._t); n._t=setTimeout(function(){ n.style.display='none'; },20000);
+}
 function onClockSnapshot(v){
   _clockReads++;
+  clearTimeout(_staleClockT);
   if(!v || timerRunning) return;
-  if(_clockReads===1 && v.running){
-    var n=_clockReads;
-    setTimeout(function(){ if(_clockReads===n && !timerRunning && isActiveSession && db) fbSetQuiet(ctPath('game/clock'),{seconds: timerSeconds, running: false}); },2500);
+  // The clock says "running", THIS device is in control but is not the one running it, and nothing has updated it for 2.5 s: whoever was counting is gone
+  // (this page just reloaded, or control was just taken over and the old device's last update arrived late). Pause it, so the scoreboard cannot run on alone.
+  if(v.running){
+    _staleClockT=setTimeout(function(){ if(!timerRunning && isActiveSession && db){ fbSetQuiet(ctPath('game/clock'),{seconds: timerSeconds, running: false}); showClockPausedNote(); } },2500);
   }
   timerSeconds = v.seconds;
   var el = document.getElementById('game-timer-display');
@@ -3298,10 +3360,10 @@ function onClockSnapshot(v){
 fbListen(ctPath('game/clock'), onClockSnapshot);
 function onShotClockSnapshot(v){
   _shotReads++;
+  clearTimeout(_staleShotT);
   if(!v || shotClockRunning) return;
-  if(_shotReads===1 && v.running){
-    var n=_shotReads;
-    setTimeout(function(){ if(_shotReads===n && !shotClockRunning && isActiveSession && db) fbSetQuiet(ctPath('game/shotClock'),{seconds: shotClockSeconds, running: false, off: shotClockOff}); },2500);
+  if(v.running){      // same rule as the game clock above
+    _staleShotT=setTimeout(function(){ if(!shotClockRunning && isActiveSession && db) fbSetQuiet(ctPath('game/shotClock'),{seconds: shotClockSeconds, running: false, off: shotClockOff}); },2500);
   }
   shotClockSeconds = v.seconds != null ? v.seconds : 30;
   shotClockOff = !!v.off;
@@ -9367,7 +9429,7 @@ function showPage(p){
 }
 
 // ── SETTINGS ──
-var appSettings={locations:[],potw:null,streamURL:'',leagueName:'',season:''};
+var appSettings={locations:[],potw:null,streamURL:'',streamDelay:null,leagueName:'',season:''};
 
 // Load settings from Firebase on boot
 db.ref(ctPath('settings')).once('value').then(function(s){
@@ -9376,6 +9438,7 @@ db.ref(ctPath('settings')).once('value').then(function(s){
     appSettings.locations=v.locations||[];
     appSettings.potw=v.potw||null;
     appSettings.streamURL=v.streamURL||'';
+    appSettings.streamDelay=(v.streamDelay!=null&&isFinite(parseFloat(v.streamDelay)))?parseFloat(v.streamDelay):null;
     appSettings.leagueName=v.leagueName||'';
     appSettings.season=v.season||'';
   }
@@ -9537,7 +9600,14 @@ function renderPOTWAdmin(){
 // ── STREAM ADMIN ──
 function saveStreamURL(){
   var url=(document.getElementById('stream-url-admin').value||'').trim();
+  if(url && !/^https?:\/\//i.test(url)){ alert('Please paste the full link, starting with https://'); return; }
+  if(url && /(?:youtube\.com|youtu\.be)/i.test(url) && !/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|live\/|embed\/)|youtu\.be\/)[A-Za-z0-9_-]{11}/.test(url)){
+    alert('That looks like a YouTube channel or page link, and YouTube will not show those inside the site.\n\nOpen the live stream itself on YouTube (the video page), tap Share, copy that link, and paste it here.'); return;
+  }
+  var d=parseFloat((document.getElementById('stream-delay-admin')||{}).value);
   appSettings.streamURL=url;
+  appSettings.streamDelay=isFinite(d)?Math.max(0,Math.min(120,Math.round(d))):null;
+  var psel=document.getElementById('stream-pos-admin'); appSettings.streamPos=(psel&&psel.value==='center')?'center':'left';
   saveSettings();
   renderStreamAdmin();
 }
@@ -9552,10 +9622,12 @@ function clearStreamURL(){
 function renderStreamAdmin(){
   var el=document.getElementById('stream-url-current');
   if(!el) return;
-  var inp=document.getElementById('stream-url-admin');
+  var inp=document.getElementById('stream-url-admin'), dl=document.getElementById('stream-delay-admin');
+  if(dl) dl.value=(appSettings.streamDelay!=null?appSettings.streamDelay:10);
+  var ps=document.getElementById('stream-pos-admin'); if(ps) ps.value=(appSettings.streamPos==='center'?'center':'left');
   if(appSettings.streamURL){
     if(inp) inp.value=appSettings.streamURL;
-    el.innerHTML='<span style="color:var(--green);font-weight:700;">✓ Active:</span> <span style="color:var(--white);">'+appSettings.streamURL+'</span>';
+    el.innerHTML='<span style="color:var(--green);font-weight:700;">✓ Active:</span> <span style="color:var(--white);">'+appSettings.streamURL+'</span> <span style="color:var(--muted);">· score delay '+(appSettings.streamDelay!=null?appSettings.streamDelay:10)+' s · bar at '+(appSettings.streamPos==='center'?'bottom centre':'bottom left')+'</span>';
   } else {
     el.innerHTML='<span style="font-style:italic;">No stream URL set.</span>';
   }

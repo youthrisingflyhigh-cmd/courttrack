@@ -262,6 +262,7 @@ body{
 </style>
 </head>
 <body>
+<div id="conn-badge" style="display:none;position:fixed;right:14px;top:10px;background:#991b1b;color:#fff;font:800 14px/1 sans-serif;letter-spacing:1px;padding:8px 14px;border-radius:8px;z-index:100000;box-shadow:0 2px 10px rgba(0,0,0,.5);">● RECONNECTING… (score may be out of date)</div>
 
 <!-- Tap to enable sound — browsers block audio until a real tap/click,
      and this screen usually just sits on a TV with nobody clicking it.
@@ -389,6 +390,12 @@ firebase.initializeApp({
   appId:"1:559684754695:web:0d8b12f3519329d8fc79a2"
 });
 var db = firebase.database();
+// If this screen loses its connection the numbers on it stop being live. Show a small badge after 3 s so it is obvious, and hide it when back.
+var _connTimer=null;
+db.ref('.info/connected').on('value', function(s){
+  clearTimeout(_connTimer); var b=document.getElementById('conn-badge'); if(!b) return;
+  if(s.val()){ b.style.display='none'; } else { _connTimer=setTimeout(function(){ b.style.display='block'; },3000); }
+});
 
 // ── Season / Division context ──
 // Same convention as player.html: ?ct=<base> in the URL, defaulting to
