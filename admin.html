@@ -329,6 +329,7 @@ body.live-compact .stat-btn .sb-plus{display:none;}
 /* a view-only / out-of-control tab: the tracker cannot be tapped (so nobody keeps entering points that never reach the scoreboard) */
 body.ct-readonly #track-content, body.ct-readonly #clocks-panel, body.ct-readonly #sticky-scorebar button, body.ct-readonly #pregame-checklist{pointer-events:none;opacity:.5;}
 #clock-paused-note{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:92vw;background:#92400e;color:#fff;font-size:14px;font-weight:800;padding:12px 18px;border-radius:12px;z-index:99999;box-shadow:0 6px 24px rgba(0,0,0,.5);text-align:center;display:none;}
+body:not(.has-live-game) #sticky-scorebar, body:not(.has-live-game) #clocks-panel, body:not(.has-live-game) #clocks-toggle-btn{display:none !important;}
 </style>
 <style id="live-layout-css">
 /* ── Live Tracking: players are compact tiles laid out side by side (2 across on a phone, more on wider screens) ── */
@@ -3067,6 +3068,14 @@ function reclaimSession(){
     fbSetQuiet(ctPath('game/clock'),{seconds: timerSeconds, running: false});
     if(!shotClockRunning) fbSetQuiet(ctPath('game/shotClock'),{seconds: shotClockSeconds, running: false, off: shotClockOff});
     showClockPausedNote('You took over scorekeeping, so the clock was PAUSED.');
+    // The old device's last clock update may already be on its way and land just after this pause. Say it once more a moment later, so the
+    // scoreboard clock is not left running for the couple of seconds the watchdog would otherwise take to notice.
+    setTimeout(function(){
+      if(isActiveSession && game && !timerRunning){
+        fbSetQuiet(ctPath('game/clock'),{seconds: timerSeconds, running: false});
+        if(!shotClockRunning) fbSetQuiet(ctPath('game/shotClock'),{seconds: shotClockSeconds, running: false, off: shotClockOff});
+      }
+    },1200);
   }
 }
 
@@ -3174,6 +3183,10 @@ function discardGame(){
   try{ clearInterval(shotClockInterval); }catch(e){}
   clearGame();
   game=null;
+  try{ timerStop(); timerSeconds=parseInt(document.getElementById('timer-duration').value)||1200; timerUpdate(); }catch(e){}
+  try{ shotClockStop(); shotClockSeconds=shotClockDefault; shotClockUpdate(); }catch(e){}
+  syncLiveClass();
+  var _sb=document.getElementById('sticky-scorebar'); if(_sb) _sb.style.display='none';
   selPlayerHome=null; selPlayerAway=null; logStack=[];
   document.getElementById('log-body').innerHTML='<div style="padding:20px 16px;font-size:13px;color:var(--muted);font-style:italic;">Game log will appear here…</div>';
   document.getElementById('home-pts').textContent='0';
@@ -3289,6 +3302,7 @@ function handleGameUpdate(v){
   if(_savingLive) return;                  // the echo of our own save in progress: our in-memory game is already right
   game=v||null;
   syncLiveClass();
+  if(!game){ var _s2=document.getElementById('sticky-scorebar'); if(_s2) _s2.style.display='none'; }
   try{ ensureLogPanel(); }catch(e){}      // a refresh mid-game: bring the log + Undo history back (the panel itself is drawn when Live Tracking opens if teams haven't loaded yet)
   var sig=gameSigNoClocks(game);
   if(sig===_lastGameSigAdm) return;
