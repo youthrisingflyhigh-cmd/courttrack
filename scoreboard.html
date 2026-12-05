@@ -16,6 +16,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
+/* --H = the height the scoreboard has to work with (the screen minus the header and the bottom bar). Sizes below never let the board be taller than that. */
+:root{--H:calc(100vh - 88px);}
 body{
   background:#0a0a0a;
   color:#fff;
@@ -88,19 +90,33 @@ body{
 
 .team-score{
   font-family:'Bebas Neue',sans-serif;
-  font-size:clamp(220px, 35vh, 480px);
+  font-size:min(clamp(200px, 32vh, 440px), calc(var(--H) * 0.25));
   line-height:0.9;
   text-align:center;
 }
 
 .team-fouls{
-  font-size:clamp(36px, 5vw, 64px);
+  display:flex;
+  align-items:baseline;
+  justify-content:center;
+  gap:clamp(10px, 1.6vh, 24px);
   color:#888;
-  letter-spacing:2px;
+  letter-spacing:3px;
+  line-height:1;
 }
-.team-fouls span{color:#FF4500;font-weight:700;}
+.team-fouls .foul-lbl{font-size:min(clamp(34px, 5.6vh, 80px), calc(var(--H) * 0.06));}
+.team-fouls .foul-num{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(110px, calc(var(--H) * 0.24), 560px);      /* biggest thing under the score: reads from across the gym */
+  line-height:0.85;
+  letter-spacing:0;
+  color:#FF4500;
+  font-weight:700;
+  min-width:0.55em;
+  text-align:center;
+}
 .team-timeouts{
-  font-size:clamp(28px, 4vw, 52px);
+  font-size:min(clamp(28px, 4vw, 52px), calc(var(--H) * 0.046));
   color:#888;
   letter-spacing:2px;
   margin-top:clamp(2px,0.6vh,8px);
@@ -138,7 +154,7 @@ body{
 .bonus-sign{
   margin-top:clamp(6px, 1vh, 14px);
   padding:clamp(4px, 0.8vh, 10px) clamp(18px, 2.4vw, 40px);
-  font-size:clamp(24px, 3.2vw, 48px);        /* about the size of the timeouts line, so it reads from across the gym */
+  font-size:min(clamp(24px, 3.2vw, 48px), calc(var(--H) * 0.042));        /* about the size of the timeouts line, so it reads from across the gym */
   letter-spacing:3px;
   white-space:nowrap;
   max-width:100%;
@@ -163,7 +179,7 @@ body{
 
 .clock{
   font-family:'Bebas Neue',sans-serif;
-  font-size:clamp(240px, 44vh, 560px);
+  font-size:min(clamp(240px, 44vh, 560px), calc(var(--H) * 0.30));      /* same as before on big screens; shrinks on shorter ones so the bottom lines are not cut off */
   color:#ffffff;
   letter-spacing:4px;
   line-height:1;
@@ -324,7 +340,7 @@ body{
           <div class="bonus-light-dot" id="sb-home-bonus-dot-2" style="display:none;width:22px;height:22px;border-radius:50%;background:#f59e0b;box-shadow:0 0 16px #f59e0b;"></div>
         </div>
       </div>
-      <div class="team-fouls">FOULS: <span id="sb-home-fouls">0</span></div>
+      <div class="team-fouls"><span class="foul-lbl">FOULS</span><span class="foul-num" id="sb-home-fouls">0</span></div>
       <div class="team-timeouts">TIMEOUTS: <span id="sb-home-timeouts"><span class="to-on">●</span> <span class="to-on">●</span></span></div>
       <div class="bonus-light bonus-sign" id="sb-home-bonus-sign">BONUS</div>
     </div>
@@ -349,7 +365,7 @@ body{
           <div class="bonus-light-dot" id="sb-away-bonus-dot-2" style="display:none;width:22px;height:22px;border-radius:50%;background:#f59e0b;box-shadow:0 0 16px #f59e0b;"></div>
         </div>
       </div>
-      <div class="team-fouls">FOULS: <span id="sb-away-fouls">0</span></div>
+      <div class="team-fouls"><span class="foul-lbl">FOULS</span><span class="foul-num" id="sb-away-fouls">0</span></div>
       <div class="team-timeouts">TIMEOUTS: <span id="sb-away-timeouts"><span class="to-on">●</span> <span class="to-on">●</span></span></div>
       <div class="bonus-light bonus-sign" id="sb-away-bonus-sign">BONUS</div>
     </div>

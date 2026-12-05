@@ -404,13 +404,34 @@ tr:hover td{background:rgba(255,255,255,0.025);}
 .stream-platforms{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
 .platform-badge{padding:5px 12px;border-radius:6px;font-size:11px;font-weight:700;background:var(--dark3);border:1px solid #333;color:var(--muted);cursor:pointer;transition:all 0.12s;}
 .platform-badge:hover,.platform-badge.active{border-color:var(--orange);color:var(--orange);background:rgba(255,92,0,0.08);}
+
+/* ── LIVE TAB: the shared stream, with the score laid on top ── */
+.lsv{background:var(--dark2);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:1.5rem;}
+.lsv-head{padding:12px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;}
+.lsv-head h3{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--white);}
+.lsv-wrap{position:relative;background:#000;}
+.lsv-frame{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden;}
+.lsv-frame iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0;}
+.lsv-frame iframe.lsv-score{pointer-events:none;background:transparent;}
+.lsv-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);}
+.lsv-bar b{color:var(--white);}
+.lsv-btn{padding:5px 12px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid #333;background:var(--dark3);color:var(--light);font-family:'Barlow',sans-serif;}
+.lsv-btn:hover{border-color:var(--orange);color:var(--orange);}
+.lsv-sp{flex:1;}
+.lsv-note{padding:0 14px 12px;font-size:11px;color:var(--muted);line-height:1.6;}
+/* full screen: the video AND the score go full screen together (where a browser has no full-screen mode, e.g. iPhone, it simply fills the window) */
+.lsv-wrap.full{position:fixed;left:0;top:0;right:0;bottom:0;z-index:3000;display:flex;align-items:center;justify-content:center;background:#000;}
+.lsv-wrap.full .lsv-frame{width:min(100vw,177.78vh);height:min(100vh,56.25vw);aspect-ratio:auto;}
+.lsv-x{display:none;position:absolute;top:10px;right:10px;z-index:5;background:rgba(0,0,0,.65);}
+.lsv-wrap.full .lsv-x{display:block;}
+body.lsv-lock{overflow:hidden;}
 </style>
 </head>
 <body>
 
 <!-- ── NAV ── -->
 <nav>
-  <div class="nav-logo" onclick="showTab('home')">COURT<span>TRACK</span><small>by YUNG RIZZO</small></div>
+  <div class="nav-logo" onclick="showTab('home')">COURT<span>TRACK</span><small>powered by YRFH</small></div>
   <!-- Desktop tabs -->
   <div class="nav-tabs nav-tabs-desktop">
     <button class="nav-tab active" onclick="showTab('home')">🏠 Home</button>
@@ -571,7 +592,7 @@ tr:hover td{background:rgba(255,255,255,0.025);}
 
 <!-- LIVE -->
 
-<div class="page" id="tab-live"><div class="loading">🏀 Loading…</div></div>
+<div class="page" id="tab-live"><div id="live-stream-host" style="display:none"></div><div id="live-main"><div class="loading">🏀 Loading…</div></div></div>
 
 <!-- SCORES -->
 <div class="page" id="tab-scores"><div class="loading">Loading scores…</div></div>
@@ -886,6 +907,15 @@ document.addEventListener('click', function(e){
 
 function teamInitials(n){return n.split(' ').map(function(w){return w[0];}).join('').slice(0,3).toUpperCase()||'??';}
 
+// Shooting line: made/attempted. Attempts exist only for games where the scorekeeper tapped the Miss buttons.
+function _shootTxt(s){
+  s=s||{}; var m2=s.miss||0,m3=s.miss3||0,mf=s.ftmiss||0;
+  if(!(m2+m3+mf)) return '\u2014';
+  var p3=s['3pm']||0, fgm=(s.fgm||0)+p3, ft=s.ftm||0;
+  return 'FG '+fgm+'/'+(fgm+m2+m3)+' \u00b7 3P '+p3+'/'+(p3+m3)+' \u00b7 FT '+ft+'/'+(ft+mf);
+}
+function _shootAdd(T,s){ s=s||{}; ['fgm','3pm','ftm','miss','miss3','ftmiss'].forEach(function(k){ T[k]=(T[k]||0)+(s[k]||0); }); }
+
 function toArr(v){
   if(!v) return [];
   return Array.isArray(v)?v.filter(Boolean):Object.values(v).filter(Boolean);
@@ -927,7 +957,7 @@ if(document.getElementById('league-overlay') && !localStorage.getItem('sbh_leagu
   document.getElementById('league-overlay').style.display='flex';
 }
 populateSeasonDivisionSelector();   // the division dropdown: tiny request, asked for first
-db.ref(ctPath('teams')).once('value').then(function(s){teams=toTeamArr(s.val());_mark('teams');}).catch(function(){_mark('teams');});
+db.ref(ctPath('teams')).once('value').then(function(s){teams=toTeamArr(s.val());_mark('teams');pushScoreOverlay();}).catch(function(){_mark('teams');});
 db.ref(ctPath('standings')).on('value',function(s){standings=s.val()||{};if(_booted)scheduleRenderAll();else _mark('standings');});
 db.ref(ctPath('schedule')).on('value',function(s){schedule=toArr(s.val());if(_booted)scheduleRenderAll();else _mark('schedule');});
 // Manual head-to-head overrides — not part of the boot gate since
@@ -938,6 +968,7 @@ db.ref(ctPath('threePointContest')).on('value',function(s){
   threePointContest=v||{participants:[],currentId:null,timerSeconds:45,timerRunning:false};
   if(!Array.isArray(threePointContest.participants)) threePointContest.participants=toArr(threePointContest.participants);
   if(currentTab==='allstar') renderAllStarTab();
+  pushScoreOverlay();
 });
 db.ref(ctPath('allStarGameId')).on('value',function(s){
   allStarGameId=s.val()||null;
@@ -958,6 +989,7 @@ function gameSigNoClocks(v){
 function handleGameUpdate(v){
   game=v||null;
   syncLiveClock();
+  pushScoreOverlay();                      // the score on top of the stream
   var sig=gameSigNoClocks(game);
   if(_ready && sig===_lastGameSigPub){ paintLiveClock(); return; }
   if(_ready) _lastGameSigPub=sig;
@@ -1386,7 +1418,7 @@ function normTeam(s){ return (s||'').toString().toLowerCase().replace(/[^a-z0-9]
 // team under a different spelling.
 function teamPlayerStats(t){
   var tn=normTeam(t.name), out={};
-  var NUMK=['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','gp'];
+  var NUMK=['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','gp'];
   Object.keys(playerStats||{}).forEach(function(key){
     if(normTeam(key)!==tn) return;
     var src=playerStats[key]||{};
@@ -1496,7 +1528,7 @@ function getMergedPlayerRows(){
         byName[key]={
           p:{num:numKey,name:name},
           teamName:t.name, teamColor:t.color||'#FF5C00', isCurrent:isCurrent,
-          s:{pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,gp:0,games:[]}
+          s:{pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,gp:0,games:[]}
         };
         order.push(key);
       }
@@ -1578,7 +1610,7 @@ function getMergedPlayerRows(){
       var secSum=0, secGames=0; out.forEach(function(g){ if(g && typeof g.sec==='number'){ secSum+=g.sec; secGames++; } });
       row.s.sec=secSum; row.s.minGP=secGames;
       row.s.gp=Math.max(0,(row.s.gp||0)-dup);
-      ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss'].forEach(function(k){ row.s[k]=Math.max(0,row.s[k]||0); });
+      ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss'].forEach(function(k){ row.s[k]=Math.max(0,row.s[k]||0); });
       merged.push(row);
     });
   });
@@ -1982,7 +2014,7 @@ setInterval(function(){
 
 function renderLive(){
   syncLiveClock();
-  var el=document.getElementById('tab-live');
+  var el=document.getElementById('live-main');          // the video block above it is never redrawn
   if(!game){
     el.innerHTML='<div class="no-game"><div style="font-size:48px;margin-bottom:16px;">🏀</div><h2>No game in progress</h2><p>Check back when a game has started.</p></div>';
     return;
@@ -2063,14 +2095,14 @@ function renderScores(){
     var ws=Math.max(g.homeScore||0,g.awayScore||0),ls=Math.min(g.homeScore||0,g.awayScore||0);
     function makeRows(pl,st,color,mins,est){
       if(!pl||!st)return '';
-      var tP=0,tR=0,tA=0,tS=0,tB=0,tT=0,tM=0,anyM=false;
+      var tP=0,tR=0,tA=0,tS=0,tB=0,tT=0,tM=0,anyM=false,TT={};
       var rows=(Array.isArray(pl)?pl:Object.values(pl)).map(function(p){
         var s=(typeof st==='object'?st[p.num]:{})||{};
-        tP+=s.pts||0;tR+=s.reb||0;tA+=s.ast||0;tS+=s.stl||0;tB+=s.blk||0;tT+=s.to||0;
+        tP+=s.pts||0;tR+=s.reb||0;tA+=s.ast||0;tS+=s.stl||0;tB+=s.blk||0;tT+=s.to||0; _shootAdd(TT,s);
         var sec=(mins&&typeof mins[p.num]==='number')?mins[p.num]:null; if(sec!==null){ tM+=sec; anyM=true; }
-        return '<tr><td><span style="color:'+color+'">#'+p.num+'</span></td><td>'+p.name+'</td>'+(mins?'<td>'+(sec===null?'—':(est?'≈':'')+_mmss(sec))+'</td>':'')+'<td class="pts-cell">'+(s.pts||0)+'</td><td>'+(s.reb||0)+'</td><td>'+(s.ast||0)+'</td><td>'+(s.stl||0)+'</td><td>'+(s.blk||0)+'</td><td>'+(s.to||0)+'</td><td>'+(s.fgm||0)+'</td><td>'+(s['3pm']||0)+'</td><td>'+(s.ftm||0)+'</td></tr>';
+        return '<tr><td><span style="color:'+color+'">#'+p.num+'</span></td><td>'+p.name+'</td>'+(mins?'<td>'+(sec===null?'—':(est?'≈':'')+_mmss(sec))+'</td>':'')+'<td class="pts-cell">'+(s.pts||0)+'</td><td>'+(s.reb||0)+'</td><td>'+(s.ast||0)+'</td><td>'+(s.stl||0)+'</td><td>'+(s.blk||0)+'</td><td>'+(s.to||0)+'</td><td>'+(s.fgm||0)+'</td><td>'+(s['3pm']||0)+'</td><td>'+(s.ftm||0)+'</td><td style="white-space:nowrap;font-size:12px;">'+_shootTxt(s)+'</td></tr>';
       }).join('');
-      rows+='<tr class="totals-row"><td></td><td style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">TOTALS</td>'+(mins?'<td>'+(anyM?(est?'≈':'')+_mmss(tM):'')+'</td>':'')+'<td class="pts-cell">'+tP+'</td><td>'+tR+'</td><td>'+tA+'</td><td>'+tS+'</td><td>'+tB+'</td><td>'+tT+'</td><td></td><td></td><td></td></tr>';
+      rows+='<tr class="totals-row"><td></td><td style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">TOTALS</td>'+(mins?'<td>'+(anyM?(est?'≈':'')+_mmss(tM):'')+'</td>':'')+'<td class="pts-cell">'+tP+'</td><td>'+tR+'</td><td>'+tA+'</td><td>'+tS+'</td><td>'+tB+'</td><td>'+tT+'</td><td></td><td></td><td></td><td style="white-space:nowrap;font-size:12px;">'+_shootTxt(TT)+'</td></tr>';
       return rows;
     }
     _flowGames[gi]=g;
@@ -2079,7 +2111,7 @@ function renderScores(){
     var logHtml=log.length?log.map(function(e){
       return '<div class="play-log-entry"><div class="play-dot" style="background:'+(e.neg?'var(--red)':e.pts?'var(--orange)':'#555')+'; width:6px;height:6px;border-radius:50%;flex-shrink:0;"></div><span class="play-team-badge" style="background:rgba(255,255,255,0.06);color:var(--white);font-size:11px;padding:2px 6px;border-radius:3px;white-space:nowrap;">'+(e.teamName||'').split(' ')[0]+'</span><span style="font-weight:600;color:var(--white)">'+(e.playerName||'')+'</span><span style="color:var(--muted);margin-left:2px;">'+e.label+'</span>'+(e.pts?'<span style="margin-left:auto;font-weight:700;font-size:12px;color:var(--green)">+'+e.pts+'</span>':'')+'<span style="margin-left:'+(e.pts?'8px':'auto')+';font-size:11px;color:var(--muted);">'+e.score+'</span><span style="font-size:10px;color:#444;margin-left:6px;">H'+e.half+' · '+(e.clock||'')+'</span></div>';
     }).join(''):'<p style="color:var(--muted);font-size:13px;font-style:italic;padding:12px 0;">No play log recorded for this game.</p>';
-    html+='<div class="game-record-card" id="grcard-'+gi+'"><div class="game-record-header" onclick="toggleGameRecord('+gi+')"><div style="flex:1;"><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:20px;font-weight:900;color:var(--white);"><span>'+(g.home||'')+'</span> <span style="color:var(--muted);font-size:16px;">vs</span> <span>'+(g.away||'')+'</span></div><div style="font-size:12px;color:var(--muted);margin-top:2px;">'+(g.date||'')+(g.isPlayoff?' · <span style="color:#eab308;font-weight:700;">🏆 PLAYOFF</span>':'')+'</div></div><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:28px;font-weight:900;color:var(--white);">'+(g.homeScore||0)+' — '+(g.awayScore||0)+'</div><div style="font-size:12px;font-weight:700;color:var(--orange);">W: '+winner+' ('+ws+'-'+ls+')</div><span style="font-size:18px;color:var(--muted);" id="grchev-'+gi+'">▼</span></div><div class="game-record-body" id="grbody-'+gi+'"><div class="game-tabs"><button class="game-tab active" id="gtab-'+gi+'-box" onclick="switchGameTab('+gi+',\'box\')">📊 Box Score</button><button class="game-tab" id="gtab-'+gi+'-log" onclick="switchGameTab('+gi+',\'log\')">📋 Play-by-Play</button><button class="game-tab" id="gtab-'+gi+'-flow" onclick="switchGameTab('+gi+',\'flow\')">📈 Game Flow</button></div><div class="game-tab-panel active" id="gpanel-'+gi+'-box"><div style="font-size:11px;font-weight:700;color:var(--white);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">'+(g.home||'')+'</div><div style="overflow-x:auto;margin-bottom:16px;"><table style="font-size:12px;"><thead><tr><th>#</th><th>Player</th>'+(hMins?'<th title="Minutes on the court">MIN</th>':'')+'<th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>FGM</th><th>3PM</th><th>FTM</th></tr></thead><tbody>'+makeRows(g.homePlayers,g.hStats,'var(--orange)',hMins,g.minutesEst)+'</tbody></table></div><div style="font-size:11px;font-weight:700;color:var(--white);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">'+(g.away||'')+'</div><div style="overflow-x:auto;"><table style="font-size:12px;"><thead><tr><th>#</th><th>Player</th>'+(aMins?'<th title="Minutes on the court">MIN</th>':'')+'<th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>FGM</th><th>3PM</th><th>FTM</th></tr></thead><tbody>'+makeRows(g.awayPlayers,g.aStats,'var(--orange)',aMins,g.minutesEst)+'</tbody></table></div></div><div class="game-tab-panel" id="gpanel-'+gi+'-log" style="max-height:400px;overflow-y:auto;">'+logHtml+'</div><div class="game-tab-panel" id="gpanel-'+gi+'-flow"><div id="gflow-'+gi+'"></div></div></div></div>';
+    html+='<div class="game-record-card" id="grcard-'+gi+'"><div class="game-record-header" onclick="toggleGameRecord('+gi+')"><div style="flex:1;"><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:20px;font-weight:900;color:var(--white);"><span>'+(g.home||'')+'</span> <span style="color:var(--muted);font-size:16px;">vs</span> <span>'+(g.away||'')+'</span></div><div style="font-size:12px;color:var(--muted);margin-top:2px;">'+(g.date||'')+(g.isPlayoff?' · <span style="color:#eab308;font-weight:700;">🏆 PLAYOFF</span>':'')+'</div></div><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:28px;font-weight:900;color:var(--white);">'+(g.homeScore||0)+' — '+(g.awayScore||0)+'</div><div style="font-size:12px;font-weight:700;color:var(--orange);">W: '+winner+' ('+ws+'-'+ls+')</div><span style="font-size:18px;color:var(--muted);" id="grchev-'+gi+'">▼</span></div><div class="game-record-body" id="grbody-'+gi+'"><div class="game-tabs"><button class="game-tab active" id="gtab-'+gi+'-box" onclick="switchGameTab('+gi+',\'box\')">📊 Box Score</button><button class="game-tab" id="gtab-'+gi+'-log" onclick="switchGameTab('+gi+',\'log\')">📋 Play-by-Play</button><button class="game-tab" id="gtab-'+gi+'-flow" onclick="switchGameTab('+gi+',\'flow\')">📈 Game Flow</button></div><div class="game-tab-panel active" id="gpanel-'+gi+'-box"><div style="font-size:11px;font-weight:700;color:var(--white);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">'+(g.home||'')+'</div><div style="overflow-x:auto;margin-bottom:16px;"><table style="font-size:12px;"><thead><tr><th>#</th><th>Player</th>'+(hMins?'<th title="Minutes on the court">MIN</th>':'')+'<th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>FGM</th><th>3PM</th><th>FTM</th><th>SHOOTING</th></tr></thead><tbody>'+makeRows(g.homePlayers,g.hStats,'var(--orange)',hMins,g.minutesEst)+'</tbody></table></div><div style="font-size:11px;font-weight:700;color:var(--white);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">'+(g.away||'')+'</div><div style="overflow-x:auto;"><table style="font-size:12px;"><thead><tr><th>#</th><th>Player</th>'+(aMins?'<th title="Minutes on the court">MIN</th>':'')+'<th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>FGM</th><th>3PM</th><th>FTM</th><th>SHOOTING</th></tr></thead><tbody>'+makeRows(g.awayPlayers,g.aStats,'var(--orange)',aMins,g.minutesEst)+'</tbody></table></div></div><div class="game-tab-panel" id="gpanel-'+gi+'-log" style="max-height:400px;overflow-y:auto;">'+logHtml+'</div><div class="game-tab-panel" id="gpanel-'+gi+'-flow"><div id="gflow-'+gi+'"></div></div></div></div>';
   });
   el.innerHTML=html;
 }
@@ -3540,6 +3572,104 @@ function clearStream(){
   document.getElementById('stream-url-input').value='';
 }
 
+// ── SHARED LIVE STREAM (top of the Live tab) ──
+// The organizer saves the stream link in admin (Settings → Live Stream URL). Everyone's Live tab then shows that video with the
+// scoreboard laid on top (overlay.html, fed by THIS page's own game data, so it needs no database connection of its own).
+var streamCfg={url:'',delay:null,pos:'left'};
+var _lsv={url:'',embed:'',loaded:false,nativeFs:false}, LSV_DELAY_KEY='sbh_stream_delay';
+var LSV_KEYS=['homeScore','awayScore','hi','ai','q','status','date','hHalfTeamFouls','aHalfTeamFouls','hTimeoutsUsed','aTimeoutsUsed','clock','shotClock'];
+function lsvEmbedUrl(url){
+  var y=url.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  if(y) return 'https://www.youtube.com/embed/'+y[1]+'?autoplay=1&mute=1&playsinline=1&rel=0&fs=0&iv_load_policy=3';   // starts muted (browsers insist); fs=0: use OUR full screen so the score stays on
+  if(/(?:youtube\.com|youtu\.be)/i.test(url)) return null;            // a channel / @handle / playlist link can't be shown in a frame (YouTube refuses) — only a video link works
+  var t=url.match(/twitch\.tv\/([A-Za-z0-9_]+)/);
+  if(t) return 'https://player.twitch.tv/?channel='+t[1]+'&parent='+location.hostname+'&autoplay=true&muted=true';
+  return /^https?:\/\//i.test(url)?url:null;
+}
+function lsvDelay(){
+  var v=NaN; try{ v=parseFloat(localStorage.getItem(LSV_DELAY_KEY)); }catch(e){}
+  if(isFinite(v)) return Math.max(0,Math.min(120,v));                         // this viewer's own adjustment wins
+  var d=parseFloat(streamCfg.delay);
+  return isFinite(d)?Math.max(0,Math.min(120,d)):10;                           // otherwise what admin set, otherwise 10 s
+}
+function lsvPost(msg){
+  var s=document.getElementById('lsv-score'); if(!s||!s.contentWindow||!_lsv.loaded) return;
+  try{ s.contentWindow.postMessage(msg,(location.origin&&location.origin!=='null')?location.origin:'*'); }catch(e){}
+}
+function pushScoreOverlay(){
+  if(!_lsv.loaded) return;
+  var g=null;
+  if(game && (game.homeScore!=null || game.awayScore!=null)){ g={}; LSV_KEYS.forEach(function(k){ if(game[k]!==undefined) g[k]=game[k]; }); }
+  lsvPost({sbo:1,type:'state',teams:(teams||[]).map(function(t){ return t?{name:t.name,color:t.color}:null; }),game:g,tpc:threePointContest||null});
+}
+window.addEventListener('message',function(e){
+  var m=e.data, s=document.getElementById('lsv-score');
+  if(!m||m.sbo!==1||m.type!=='ready'||!s||e.source!==s.contentWindow) return;
+  _lsv.loaded=true;
+  lsvPost({sbo:1,type:'delay',seconds:0}); pushScoreOverlay(); lsvPost({sbo:1,type:'delay',seconds:lsvDelay()});   // show the current game at once, then hold later updates back
+});
+function lsvShowDelay(){ var n=document.getElementById('lsv-delay-n'); if(n) n.textContent=lsvDelay(); }
+function lsvNudge(d){
+  var v=Math.max(0,Math.min(120,lsvDelay()+d));
+  try{ localStorage.setItem(LSV_DELAY_KEY,String(v)); }catch(e){}
+  lsvShowDelay(); lsvPost({sbo:1,type:'delay',seconds:v});
+}
+// The video and the score are only loaded while the Live tab is open (so nothing keeps playing in the background).
+function lsvVisibility(){
+  var v=document.getElementById('lsv-video'), s=document.getElementById('lsv-score'); if(!v||!s) return;
+  if(currentTab==='live'){
+    if(v.getAttribute('data-on')!=='1'){ v.src=_lsv.embed; v.setAttribute('data-on','1'); }
+    if(s.getAttribute('data-on')!=='1'){ _lsv.loaded=false; _lsv.pos=streamCfg.pos;
+      /* bottom-left: a slimmer bar that leaves the right side free; centred: the full bar, a touch bigger on phones where it has to shrink to fit */
+      s.src='overlay.html?feed=parent&bug=0&lift=70'+(streamCfg.pos==='center'?(window.innerWidth<700?'&scale=1.2':''):'&align=left&narrow=1'); s.setAttribute('data-on','1'); }
+  } else {
+    if(v.getAttribute('data-on')==='1'){ v.src='about:blank'; v.removeAttribute('data-on'); }
+    if(s.getAttribute('data-on')==='1'){ s.src='about:blank'; s.removeAttribute('data-on'); _lsv.loaded=false; }
+  }
+}
+function applyStream(){
+  var host=document.getElementById('live-stream-host'); if(!host) return;
+  var url=(streamCfg.url||'').trim(), embed=url?lsvEmbedUrl(url):null;
+  if(!embed){ _lsv.url=''; _lsv.embed=''; _lsv.loaded=false; host.style.display='none'; host.innerHTML=''; document.body.classList.remove('lsv-lock'); return; }
+  host.style.display='block';
+  if(_lsv.url!==url || !document.getElementById('lsv-video')){
+    _lsv.url=url; _lsv.embed=embed; _lsv.loaded=false;
+    host.innerHTML='<div class="lsv"><div class="lsv-head"><span class="live-dot"></span><h3>Watch Live</h3></div>'
+      +'<div class="lsv-wrap" id="lsv-wrap"><div class="lsv-frame">'
+      +'<iframe id="lsv-video" title="Live stream" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>'
+      +'<iframe id="lsv-score" class="lsv-score" title="Live score" tabindex="-1" aria-hidden="true" allowtransparency="true"></iframe>'
+      +'</div><button class="lsv-btn lsv-x" onclick="lsvToggleFull()">✕ Close</button></div>'
+      +'<div class="lsv-bar"><span>Score delay <b id="lsv-delay-n"></b> s</span><button class="lsv-btn" onclick="lsvNudge(-1)" aria-label="Less delay">−</button><button class="lsv-btn" onclick="lsvNudge(1)" aria-label="More delay">+</button>'
+      +'<span class="lsv-sp"></span><button class="lsv-btn" onclick="lsvToggleFull()">⛶ Full screen</button></div>'
+      +'<div class="lsv-note">The video runs a little behind the real game. If the score gets ahead of (or behind) what you see, adjust the delay. The video starts muted — tap it to turn the sound on.</div></div>';
+  }
+  lsvShowDelay(); lsvPost({sbo:1,type:'delay',seconds:lsvDelay()});
+  var sc=document.getElementById('lsv-score');
+  if(sc && _lsv.pos && _lsv.pos!==streamCfg.pos) sc.removeAttribute('data-on');      // the position changed in admin: reload the overlay in its new place
+  lsvVisibility();
+}
+function lsvToggleFull(){
+  var w=document.getElementById('lsv-wrap'); if(!w) return;
+  var on=!w.classList.contains('full');
+  w.classList.toggle('full',on); document.body.classList.toggle('lsv-lock',on);
+  try{
+    if(on){ var rq=w.requestFullscreen||w.webkitRequestFullscreen; if(rq){ rq.call(w); } }
+    else if(document.fullscreenElement||document.webkitFullscreenElement){ (document.exitFullscreen||document.webkitExitFullscreen).call(document); }
+  }catch(e){}
+}
+function lsvFsChange(){
+  var inFs=!!(document.fullscreenElement||document.webkitFullscreenElement), w=document.getElementById('lsv-wrap');
+  if(!inFs && _lsv.nativeFs && w && w.classList.contains('full')){ w.classList.remove('full'); document.body.classList.remove('lsv-lock'); }   // left full screen with Esc / the system gesture
+  _lsv.nativeFs=inFs;
+}
+document.addEventListener('fullscreenchange',lsvFsChange); document.addEventListener('webkitfullscreenchange',lsvFsChange);
+document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ var w=document.getElementById('lsv-wrap'); if(w&&w.classList.contains('full')) lsvToggleFull(); } });
+db.ref(ctPath('settings')).on('value',function(s){
+  var v=s.val()||{};
+  streamCfg={url:(v.streamURL||'').trim(),delay:v.streamDelay,pos:(v.streamPos==='center'?'center':'left')};      // default: bottom-left, so it never sits on top of a camera's own overlay in the bottom-right
+  applyStream();
+});
+
 // ── TAB NAV ──
 // Several listeners (standings, history, player stats, schedule, head-to-head)
 // usually fire within a moment of each other, especially while the page
@@ -3726,6 +3856,7 @@ function showTab(t){
   if(t==='locations')   renderLocations();
   if(t==='pastseasons') renderPastSeasons();
   var np=document.getElementById('nav-past'); if(np) np.style.color=(t==='pastseasons')?'var(--orange)':'';
+  lsvVisibility();
 }
 
 function toggleGameRecord(gi){
