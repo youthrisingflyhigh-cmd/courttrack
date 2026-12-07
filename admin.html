@@ -1597,6 +1597,33 @@ BYE: Ohana, AIM
     </div>
   </div>
   <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header"><h3>💬 League Chat</h3></div>
+    <div class="card-body">
+      <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">League-only chat on the player site (Chat tab). Players join with their team's invite code and pick their name from the roster. Turn it on when you're ready.</p>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px;font-weight:700;margin-bottom:14px;cursor:pointer;"><input type="checkbox" id="chat-enabled" onchange="chatSetEnabled(this.checked)"/> Chat is open to players</label>
+
+      <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:6px;">Team invite codes</div>
+      <div id="chat-codes" style="margin-bottom:6px;"></div>
+      <button class="btn btn-ghost" onclick="chatMakeMissingCodes()" style="margin-bottom:16px;">Create codes for teams without one</button>
+
+      <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:6px;">Post a league announcement</div>
+      <div class="input-row" style="margin-bottom:16px;">
+        <input type="text" id="chat-ann-text" maxlength="400" placeholder="e.g. Quarterfinals this Sunday, doors at 9:30 AM" style="flex:1;"/>
+        <button class="btn btn-orange" onclick="chatPostAnnouncement()">Post</button>
+      </div>
+      <div id="chat-anns" style="margin-bottom:16px;"></div>
+
+      <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:6px;">Reported messages <span id="chat-reports-count"></span></div>
+      <div id="chat-reports" style="margin-bottom:16px;"></div>
+
+      <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:6px;">Recent messages</div>
+      <div id="chat-recent" style="max-height:320px;overflow-y:auto;margin-bottom:16px;"></div>
+
+      <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:6px;">Muted people</div>
+      <div id="chat-muted"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:1.5rem;">
     <div class="card-header"><h3>📺 Live Stream URL</h3></div>
     <div class="card-body">
       <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Set the stream link. Everyone sees it at the top of the <strong>Live</strong> tab, with the score on top of the video. Supports YouTube, Twitch, or any embed URL. (In YouTube Studio, keep “Allow embedding” on.)</p>
@@ -9490,6 +9517,7 @@ function saveSettings(){
 }
 
 function renderSettings(){
+  try{ chatAdminInit(); }catch(e){ console.log('chat admin skipped',e); }
   renderLeagueVenuesAdmin();
   renderLocationsAdmin();
   renderPOTWAdmin();
@@ -9637,6 +9665,101 @@ function renderPOTWAdmin(){
   var p=appSettings.potw;
   el.innerHTML='<span style="color:var(--green);font-weight:700;">✓ Set:</span> <span style="color:var(--white);font-weight:600;">'+p.playerName+'</span> ('+p.teamName+')'+(p.gameNote?' — <em>'+p.gameNote+'</em>':'');
 }
+
+// ── LEAGUE CHAT (admin) ──
+var CHA={data:{},attached:false};
+function _cxEsc(s){ return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function _cxTeamKey(n){ return String(n||'').toLowerCase().replace(/[^a-z0-9]+/g,'_'); }
+function _cxUserKey(team,name){ return (String(team||'')+'_'+String(name||'')).toLowerCase().replace(/[^a-z0-9]+/g,'_'); }
+function _cxTime(t){ try{ return new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); }catch(e){ return ''; } }
+function chatAdminInit(){
+  if(CHA.attached) return; CHA.attached=true;
+  db.ref(ctPath('chat')).on('value',function(s){ CHA.data=s.val()||{}; renderChatAdmin(); });
+}
+function chatSetEnabled(on){ db.ref(ctPath('chat/enabled')).set(!!on); }
+function _cxGenCode(){
+  var chars='ABCDEFGHJKMNPQRSTUVWXYZ23456789', s='';
+  for(var i=0;i<6;i++) s+=chars.charAt(Math.floor(Math.random()*chars.length));
+  return s;
+}
+function chatMakeCode(key,teamName,force){
+  var cur=(CHA.data.codes||{})[key];
+  if(cur && !force) return;
+  db.ref(ctPath('chat/codes/'+key)).set({team:teamName,code:_cxGenCode(),t:Date.now()});
+}
+function chatNewCode(key,teamName){
+  if(!confirm('Make a new code for '+teamName+'? The old code stops working for anyone who hasn\'t joined yet. People already in the chat stay in.')) return;
+  chatMakeCode(key,teamName,true);
+}
+function chatMakeMissingCodes(){
+  (teams||[]).forEach(function(t){ if(t && t.name && !t.isAllStar) chatMakeCode(_cxTeamKey(t.name),t.name,false); });
+}
+function chatPostAnnouncement(){
+  var el=document.getElementById('chat-ann-text'), v=(el.value||'').trim();
+  if(!v) return;
+  db.ref(ctPath('chat/announce')).push({t:Date.now(),text:v.slice(0,400)});
+  el.value='';
+}
+function chatDelAnn(id){ db.ref(ctPath('chat/announce/'+id)).remove(); }
+function chatDelMsg(id){
+  if(!confirm('Delete this message for everyone?')) return;
+  db.ref(ctPath('chat/board/'+id)).remove();
+}
+function chatMute(team,name){
+  if(!confirm('Mute '+name+' ('+team+')? Their messages disappear for everyone and they can\'t post.')) return;
+  db.ref(ctPath('chat/muted/'+_cxUserKey(team,name))).set({team:team,name:name,t:Date.now()});
+}
+function chatUnmute(key){ db.ref(ctPath('chat/muted/'+key)).remove(); }
+function chatDismissReport(id){ db.ref(ctPath('chat/reports/'+id)).remove(); }
+function chatDeleteReported(reportId,msgId){
+  if(!confirm('Delete the reported message?')) return;
+  if(msgId) db.ref(ctPath('chat/board/'+msgId)).remove();
+  db.ref(ctPath('chat/reports/'+reportId)).remove();
+}
+function renderChatAdmin(){
+  var host=document.getElementById('chat-codes'); if(!host) return;
+  var d=CHA.data||{};
+  var cb=document.getElementById('chat-enabled'); if(cb) cb.checked=!!d.enabled;
+  var codes=d.codes||{};
+  var tl=(teams||[]).filter(function(t){ return t && t.name && !t.isAllStar; });
+  host.innerHTML=tl.length?tl.map(function(t){
+    var k=_cxTeamKey(t.name), c=codes[k];
+    return '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #222;">'
+      +'<div style="flex:1;font-size:14px;font-weight:700;">'+_cxEsc(t.name)+'</div>'
+      +'<div style="font-family:monospace;font-size:16px;letter-spacing:3px;color:'+(c?'var(--orange)':'var(--muted)')+';">'+(c?_cxEsc(c.code):'no code')+'</div>'
+      +'<button class="btn btn-ghost" onclick="chatNewCode(\''+k+'\',\''+_cxEsc(t.name).replace(/&#39;|\'/g,'\\\'')+'\')">'+(c?'New code':'Create')+'</button></div>';
+  }).join(''):'<div style="font-size:13px;color:var(--muted);">No teams yet.</div>';
+
+  var anns=Object.keys(d.announce||{}).map(function(k){ var a=d.announce[k]; if(a) a._id=k; return a; }).filter(Boolean).sort(function(a,b){ return (b.t||0)-(a.t||0); }).slice(0,5);
+  document.getElementById('chat-anns').innerHTML=anns.map(function(a){
+    return '<div style="display:flex;gap:10px;align-items:center;font-size:13px;padding:5px 0;border-bottom:1px solid #222;"><span style="color:var(--muted);white-space:nowrap;">'+_cxEsc(_cxTime(a.t))+'</span><span style="flex:1;">'+_cxEsc(a.text)+'</span><button class="btn btn-ghost" onclick="chatDelAnn(\''+a._id+'\')">Remove</button></div>';
+  }).join('');
+
+  var reps=Object.keys(d.reports||{}).map(function(k){ var r=d.reports[k]; if(r) r._id=k; return r; }).filter(Boolean).sort(function(a,b){ return (b.t||0)-(a.t||0); });
+  var rc=document.getElementById('chat-reports-count'); if(rc) rc.textContent=reps.length?('('+reps.length+')'):'';
+  document.getElementById('chat-reports').innerHTML=reps.length?reps.map(function(r){
+    return '<div style="background:rgba(229,72,77,0.08);border:1px solid rgba(229,72,77,0.35);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:13px;">'
+      +'<div style="color:var(--muted);font-size:11px;">'+_cxEsc(r.name)+' ('+_cxEsc(r.team)+') · reported by '+_cxEsc(r.by||'someone')+' · '+_cxEsc(_cxTime(r.t))+'</div>'
+      +'<div style="margin:4px 0 8px;white-space:pre-wrap;word-break:break-word;">'+_cxEsc(r.text)+'</div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-ghost" onclick="chatDeleteReported(\''+r._id+'\',\''+_cxEsc(r.msgId)+'\')">Delete message</button>'
+      +'<button class="btn btn-ghost" onclick="chatMuteReported(\''+r._id+'\')">Mute person</button>'
+      +'<button class="btn btn-ghost" onclick="chatDismissReport(\''+r._id+'\')">Dismiss</button></div></div>';
+  }).join(''):'<div style="font-size:13px;color:var(--muted);">None.</div>';
+
+  var msgs=Object.keys(d.board||{}).map(function(k){ var m=d.board[k]; if(m) m._id=k; return m; }).filter(Boolean).sort(function(a,b){ return (b.t||0)-(a.t||0); }).slice(0,60);
+  document.getElementById('chat-recent').innerHTML=msgs.length?msgs.map(function(m){
+    return '<div style="padding:6px 0;border-bottom:1px solid #222;font-size:13px;"><div style="color:var(--muted);font-size:11px;"><b style="color:#fff;">'+_cxEsc(m.name)+'</b> · '+_cxEsc(m.team)+' · '+_cxEsc(_cxTime(m.t))+'</div>'
+      +'<div style="white-space:pre-wrap;word-break:break-word;margin:2px 0 4px;">'+_cxEsc(m.text)+'</div>'
+      +'<div style="display:flex;gap:8px;"><button class="btn btn-ghost" onclick="chatDelMsg(\''+m._id+'\')">Delete</button><button class="btn btn-ghost" onclick="chatMuteMsg(\''+m._id+'\')">Mute person</button></div></div>';
+  }).join(''):'<div style="font-size:13px;color:var(--muted);">No messages yet.</div>';
+
+  var mu=Object.keys(d.muted||{}).map(function(k){ var m=d.muted[k]; return {k:k,m:m}; });
+  document.getElementById('chat-muted').innerHTML=mu.length?mu.map(function(x){
+    return '<div style="display:flex;gap:10px;align-items:center;font-size:13px;padding:5px 0;border-bottom:1px solid #222;"><span style="flex:1;">'+_cxEsc((x.m&&x.m.name)||x.k)+' <span style="color:var(--muted);">'+_cxEsc((x.m&&x.m.team)||'')+'</span></span><button class="btn btn-ghost" onclick="chatUnmute(\''+x.k+'\')">Unmute</button></div>';
+  }).join(''):'<div style="font-size:13px;color:var(--muted);">Nobody.</div>';
+}
+function chatMuteMsg(id){ var m=(CHA.data.board||{})[id]; if(m) chatMute(m.team,m.name); }
+function chatMuteReported(rid){ var r=(CHA.data.reports||{})[rid]; if(r) chatMute(r.team,r.name); }
 
 // ── STREAM ADMIN ──
 function saveStreamURL(){

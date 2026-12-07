@@ -425,6 +425,27 @@ tr:hover td{background:rgba(255,255,255,0.025);}
 .lsv-x{display:none;position:absolute;top:10px;right:10px;z-index:5;background:rgba(0,0,0,.65);}
 .lsv-wrap.full .lsv-x{display:block;}
 body.lsv-lock{overflow:hidden;}
+
+/* ── League chat ── */
+.ch-wrap{max-width:760px;margin:0 auto;}
+.ch-card{background:var(--dark2);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;}
+.ch-card h3{font-size:18px;font-weight:800;color:var(--white);margin:0 0 6px;}
+.ch-muted{color:var(--muted);font-size:13px;line-height:1.5;}
+.ch-in{width:100%;box-sizing:border-box;background:var(--dark3);border:1px solid #333;color:#fff;border-radius:8px;padding:11px 12px;font-size:15px;font-family:inherit;}
+.ch-btn{background:var(--orange);color:#000;border:none;border-radius:8px;padding:11px 18px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;}
+.ch-btn.ghost{background:transparent;border:1px solid #444;color:var(--muted);font-weight:700;}
+.ch-btn:disabled{opacity:.5;cursor:default;}
+.ch-list{background:var(--dark2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;height:55vh;min-height:280px;overflow-y:auto;}
+.ch-msg{padding:8px 4px;border-bottom:1px solid #1f1f1f;}
+.ch-msg:last-child{border-bottom:none;}
+.ch-msg .ch-top{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:12px;color:var(--muted);}
+.ch-msg .ch-name{font-weight:800;font-size:14px;color:var(--white);}
+.ch-msg .ch-text{font-size:15px;color:#ddd;white-space:pre-wrap;word-break:break-word;margin-top:2px;line-height:1.4;}
+.ch-msg.me .ch-name{color:var(--orange);}
+.ch-msg .ch-act{margin-left:auto;display:flex;gap:10px;}
+.ch-msg .ch-act a{font-size:11px;color:#777;cursor:pointer;text-decoration:underline;}
+.ch-ann{background:rgba(255,92,0,0.09);border:1px solid rgba(255,92,0,0.35);border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:14px;color:#eee;white-space:pre-wrap;word-break:break-word;}
+.ch-ann small{display:block;color:var(--orange);font-weight:800;letter-spacing:1px;font-size:10px;text-transform:uppercase;margin-bottom:3px;}
 </style>
 </head>
 <body>
@@ -444,6 +465,7 @@ body.lsv-lock{overflow:hidden;}
     <button class="nav-tab" onclick="showTab('teams')">🏀 Teams</button>
     <button class="nav-tab" onclick="showTab('playerstats')">👤 Player Stats</button>
     <button class="nav-tab" onclick="showTab('locations')">📍 Locations</button>
+    <button class="nav-tab" onclick="showTab('chat')">💬 Chat</button>
   </div>
   <!-- Mobile hamburger -->
   <button class="hamburger-btn" id="hamburger-btn" onclick="toggleMenu()" aria-label="Menu">
@@ -470,6 +492,7 @@ body.lsv-lock{overflow:hidden;}
   <button class="mobile-tab" onclick="showTab('teams');closeMenu()">🏀 Teams</button>
   <button class="mobile-tab" onclick="showTab('playerstats');closeMenu()">👤 Player Stats</button>
   <button class="mobile-tab" onclick="showTab('locations');closeMenu()">📍 Locations</button>
+  <button class="mobile-tab" onclick="showTab('chat');closeMenu()">💬 Chat</button>
   <button class="mobile-tab" id="mnav-past" style="display:none;" onclick="showTab('pastseasons');closeMenu()">📚 Past Seasons</button>
 </div>
 
@@ -690,6 +713,8 @@ body.lsv-lock{overflow:hidden;}
   <div id="pastseasons-list"><div style="color:var(--muted);font-size:13px;">Loading…</div></div>
 </div>
 
+<div class="page" id="tab-chat"><div class="ch-wrap" id="chat-main"><div class="loading">Loading…</div></div></div>
+
 <div class="page" id="tab-locations">
   <h2 style="font-size:28px;font-weight:900;color:var(--white);margin-bottom:4px;">Locations</h2>
   <p style="font-size:13px;color:var(--muted);margin-bottom:1.5rem;">Game venues and courts.</p>
@@ -780,7 +805,7 @@ function ctPath(sub){ return sub?(CT_BASE+'/'+sub):CT_BASE; }
 
 // ── PAST SEASONS ──
 var _ctList=[];                                   // the season registry (every season and division, archived or not)
-var _TABS=['home','live','scores','film','schedule','allstar','standings','teams','playerstats','locations','pastseasons'];
+var _TABS=['home','live','scores','film','schedule','allstar','standings','teams','playerstats','locations','chat','pastseasons'];
 function initialTab(){ var t=getUrlParam('tab'); return _TABS.indexOf(t)>-1?t:'home'; }
 function pastSeasonEntries(){ return _ctList.filter(function(e){ return e&&e.archived; }); }
 function _seasonOf(e){ if(e.seasonLabel) return e.seasonLabel; var l=e.label||'', i=l.indexOf(' · '); return i>0?l.slice(0,i):(l||'Earlier season'); }
@@ -923,6 +948,138 @@ function _gameTracksMisses(h,a){
   return [h,a].some(function(st){ return Object.keys(st||{}).some(function(n){ var s=st[n]||{}; return ((s.miss||0)+(s.miss3||0)+(s.ftmiss||0))>0; }); });
 }
 function _pct(m,att){ return att>0 ? Math.round(m/att*100)+'%' : '\u2014'; }
+
+// ── LEAGUE CHAT ─────────────────────────────────────────────────────────────
+// League-only: a player joins with their team's invite code (set in admin), picks their name from the roster, and
+// agrees to the rules. Boards: league announcements (read-only here) and one board for this division.
+// Moderation: Report and Block on every message; admin can delete messages, mute people, and close the chat.
+var CH={user:null,pending:null,attached:false,enabled:false,msgs:{},anns:{},muted:{},last:0,shell:'',err:''};
+function _chEsc(s){ return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function _chKey(team,name){ return String(team||'')+'_'+String(name||''); }
+function _chSafe(k){ return _chKey(k.team,k.name).toLowerCase().replace(/[^a-z0-9]+/g,'_'); }
+function _chUserStore(){ return 'ct_chat_user_'+CT_BASE; }
+function _chBlockStore(){ return 'ct_chat_blocked_'+CT_BASE; }
+function chBlocked(){ try{ return JSON.parse(localStorage.getItem(_chBlockStore())||'{}')||{}; }catch(e){ return {}; } }
+function chLoadUser(){ try{ CH.user=JSON.parse(localStorage.getItem(_chUserStore())||'null'); }catch(e){ CH.user=null; } }
+function _chTime(t){ try{ return new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); }catch(e){ return ''; } }
+
+function chAttach(){
+  if(CH.attached) return; CH.attached=true;
+  db.ref(ctPath('chat/enabled')).on('value',function(s){ CH.enabled=!!s.val(); chRender(); });
+  db.ref(ctPath('chat/announce')).limitToLast(10).on('value',function(s){ CH.anns=s.val()||{}; chRender(); });
+  db.ref(ctPath('chat/board')).limitToLast(150).on('value',function(s){ CH.msgs=s.val()||{}; chRender(); });
+  db.ref(ctPath('chat/muted')).on('value',function(s){ CH.muted=s.val()||{}; chRender(); });
+}
+function renderChat(){ chLoadUser(); chAttach(); chRender(); }
+
+function chRender(){
+  var host=document.getElementById('chat-main'); if(!host) return;
+  if(currentTab!=='chat' && !host.querySelector('#ch-list')) return;
+  if(!CH.enabled){ CH.shell=''; host.innerHTML='<div class="ch-card"><h3>💬 League Chat</h3><div class="ch-muted">Chat isn\'t open yet. Check back soon.</div></div>'; return; }
+  if(!CH.user){ chRenderJoin(host); return; }
+  var me=CH.user, key=_chSafe(me);
+  if(CH.muted[key]){ CH.shell=''; host.innerHTML='<div class="ch-card"><h3>💬 League Chat</h3><div class="ch-muted">You\'ve been muted by the league admin. Contact the league if you think this is a mistake.</div><div style="margin-top:12px;"><button class="ch-btn ghost" onclick="chLeave()">Leave chat</button></div></div>'; return; }
+  var sig='shell:'+key;
+  if(CH.shell!==sig || !host.querySelector('#ch-list')){
+    CH.shell=sig;
+    host.innerHTML='<div class="ch-card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><div style="flex:1;min-width:180px;"><h3 style="margin:0;">💬 League Chat</h3><div class="ch-muted">Signed in as <b style="color:#fff;">'+_chEsc(me.name)+'</b> · '+_chEsc(me.team)+'</div></div><button class="ch-btn ghost" onclick="chLeave()">Leave chat</button></div>'
+      +'<div id="ch-anns"></div>'
+      +'<div class="ch-list" id="ch-list"></div>'
+      +'<div style="display:flex;gap:8px;margin-top:10px;align-items:flex-end;"><textarea class="ch-in" id="ch-input" rows="2" maxlength="400" placeholder="Message the league… (400 characters max)" style="flex:1;resize:none;"></textarea><button class="ch-btn" id="ch-send" onclick="chSend()">Send</button></div>'
+      +'<div class="ch-muted" id="ch-err" style="margin-top:6px;min-height:18px;color:#ff8a8e;"></div>'
+      +'<div class="ch-muted" style="margin-top:6px;font-size:11px;">League members only. Be respectful. Admins can remove messages and mute people. Tap Report on anything that crosses a line.</div>';
+    var inp=document.getElementById('ch-input'); if(inp) inp.addEventListener('keydown',function(e){ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); chSend(); } });
+  }
+  // announcements (newest first)
+  var an=Object.keys(CH.anns).map(function(k){ return CH.anns[k]; }).filter(Boolean).sort(function(a,b){ return (b.t||0)-(a.t||0); }).slice(0,3);
+  document.getElementById('ch-anns').innerHTML=an.map(function(a){ return '<div class="ch-ann"><small>📣 League announcement · '+_chEsc(_chTime(a.t))+'</small>'+_chEsc(a.text)+'</div>'; }).join('');
+  // messages (oldest first)
+  var blocked=chBlocked();
+  var rows=Object.keys(CH.msgs).map(function(k){ var m=CH.msgs[k]; if(m) m._id=k; return m; }).filter(function(m){
+    if(!m||!m.text) return false; var uk=_chSafe({team:m.team,name:m.name});
+    return !CH.muted[uk] && !blocked[uk];
+  }).sort(function(a,b){ return (a.t||0)-(b.t||0); });
+  var list=document.getElementById('ch-list'); var atBottom=(list.scrollHeight-list.scrollTop-list.clientHeight)<80;
+  list.innerHTML=rows.length?rows.map(function(m){
+    var mine=_chSafe({team:m.team,name:m.name})===key;
+    return '<div class="ch-msg'+(mine?' me':'')+'"><div class="ch-top"><span class="ch-name">'+_chEsc(m.name)+'</span><span>'+_chEsc(m.team)+'</span><span>'+_chEsc(_chTime(m.t))+'</span>'
+      +(mine?'':'<span class="ch-act"><a onclick="chReport(\''+m._id+'\')">Report</a><a onclick="chBlock(\''+m._id+'\')">Block</a></span>')
+      +'</div><div class="ch-text">'+_chEsc(m.text)+'</div></div>';
+  }).join(''):'<div class="ch-muted" style="padding:20px 4px;text-align:center;">No messages yet. Say hi 👋</div>';
+  if(atBottom) list.scrollTop=list.scrollHeight;
+  var er=document.getElementById('ch-err'); if(er) er.textContent=CH.err||'';
+}
+
+function chRenderJoin(host){
+  CH.shell='';
+  if(host.querySelector('#ch-code') && !CH.pending && !CH.err) return;           // keep what they're typing
+  var teamsList=CH.pending?teams.filter(function(t){ return t&&t.name===CH.pending.team; })[0]:null;
+  var html='<div class="ch-card"><h3>💬 League Chat</h3><div class="ch-muted">For players and captains in this division. Ask your team captain for your team\'s invite code.</div></div>';
+  if(!CH.pending){
+    html+='<div class="ch-card"><div style="font-weight:700;color:#fff;margin-bottom:8px;">Team invite code</div>'
+      +'<input class="ch-in" id="ch-code" placeholder="e.g. K7M2QX" autocapitalize="characters" autocomplete="off" value="'+_chEsc(CH.codeVal||'')+'" style="text-transform:uppercase;letter-spacing:3px;"/>'
+      +'<label style="display:flex;gap:8px;align-items:flex-start;margin:12px 0;font-size:13px;color:#bbb;line-height:1.4;"><input type="checkbox" id="ch-agree" style="margin-top:3px;"'+(CH.agreeVal?' checked':'')+'/> I agree to the chat rules: be respectful, no harassment, hate or spam, and league talk only. Admins can remove messages and mute people.</label>'
+      +'<button class="ch-btn" onclick="chCheckCode()">Continue</button>'
+      +'<div class="ch-muted" style="margin-top:8px;color:#ff8a8e;">'+_chEsc(CH.err||'')+'</div></div>';
+  } else {
+    var names=((teamsList&&teamsList.players)||[]).map(function(pl){ return pl&&pl.name; }).filter(Boolean);
+    html+='<div class="ch-card"><div style="font-weight:700;color:#fff;margin-bottom:8px;">Welcome, '+_chEsc(CH.pending.team)+'. Who are you?</div>'
+      +'<select class="ch-in" id="ch-name"><option value="">Pick your name…</option>'+names.map(function(n){ return '<option>'+_chEsc(n)+'</option>'; }).join('')+'</select>'
+      +'<div class="ch-muted" style="margin-top:8px;">Not on the list? Ask the league admin to add you to your roster.</div>'
+      +'<div style="display:flex;gap:8px;margin-top:12px;"><button class="ch-btn" onclick="chJoin()">Join chat</button><button class="ch-btn ghost" onclick="chBack()">Back</button></div>'
+      +'<div class="ch-muted" style="margin-top:8px;color:#ff8a8e;">'+_chEsc(CH.err||'')+'</div></div>';
+  }
+  host.innerHTML=html;
+}
+function chBack(){ CH.pending=null; CH.err=''; chRender(); }
+function chCheckCode(){
+  var code=((document.getElementById('ch-code')||{}).value||'').trim().toUpperCase();
+  var agree=document.getElementById('ch-agree');
+  CH.codeVal=code; CH.agreeVal=!!(agree&&agree.checked);
+  if(!code){ CH.err='Enter your team\'s invite code.'; chRender(); return; }
+  if(!agree||!agree.checked){ CH.err='Tick the box to agree to the chat rules.'; chRender(); return; }
+  db.ref(ctPath('chat/codes')).once('value').then(function(s){
+    var all=s.val()||{}, hit=null;
+    Object.keys(all).forEach(function(k){ var c=all[k]; if(c && String(c.code||'').toUpperCase()===code) hit=c; });
+    if(!hit){ CH.err='That code isn\'t right. Check with your captain.'; chRender(); return; }
+    CH.err=''; CH.pending={team:hit.team}; chRender();
+  }).catch(function(){ CH.err='Couldn\'t check the code. Try again.'; chRender(); });
+}
+function chJoin(){
+  var nm=((document.getElementById('ch-name')||{}).value||'').trim();
+  if(!nm){ CH.err='Pick your name from the list.'; chRender(); return; }
+  var u={team:CH.pending.team,name:nm};
+  try{ localStorage.setItem(_chUserStore(),JSON.stringify(u)); }catch(e){}
+  CH.user=u; CH.pending=null; CH.err=''; CH.shell=''; chRender();
+}
+function chLeave(){
+  if(!confirm('Leave the chat on this device? You can rejoin with your team code.')) return;
+  try{ localStorage.removeItem(_chUserStore()); }catch(e){}
+  CH.user=null; CH.pending=null; CH.err=''; CH.shell=''; chRender();
+}
+function chSend(){
+  var inp=document.getElementById('ch-input'); if(!inp||!CH.user) return;
+  var text=(inp.value||'').replace(/\s+$/,'').slice(0,400);
+  if(!text.trim()) return;
+  if(Date.now()-CH.last<3000){ CH.err='Slow down a little.'; chRender(); return; }
+  if(CH.muted[_chSafe(CH.user)]){ CH.err='You\'ve been muted.'; chRender(); return; }
+  CH.last=Date.now(); CH.err='';
+  db.ref(ctPath('chat/board')).push({t:Date.now(),name:CH.user.name,team:CH.user.team,text:text}).catch(function(){ CH.err='Couldn\'t send. Try again.'; chRender(); });
+  inp.value='';
+}
+function chReport(id){
+  var m=CH.msgs[id]; if(!m) return;
+  if(!confirm('Report this message to the league admin?')) return;
+  db.ref(ctPath('chat/reports')).push({t:Date.now(),msgId:id,name:m.name,team:m.team,text:m.text,mt:m.t||0,by:CH.user?(CH.user.name+' ('+CH.user.team+')'):''});
+  alert('Thanks. The league admin will take a look.');
+}
+function chBlock(id){
+  var m=CH.msgs[id]; if(!m) return;
+  if(!confirm('Block '+m.name+'? You won\'t see their messages on this device.')) return;
+  var b=chBlocked(); b[_chSafe({team:m.team,name:m.name})]=1;
+  try{ localStorage.setItem(_chBlockStore(),JSON.stringify(b)); }catch(e){}
+  chRender();
+}
 
 function toArr(v){
   if(!v) return [];
@@ -3850,7 +4007,7 @@ function showTab(t){
   document.querySelectorAll('.nav-tab').forEach(function(el){el.classList.remove('active');});
   document.querySelectorAll('.mobile-tab').forEach(function(el){el.classList.remove('active');});
   document.getElementById('tab-'+t).classList.add('active');
-  var idx={home:0,live:1,scores:2,film:3,schedule:4,allstar:5,standings:6,teams:7,playerstats:8,locations:9,pastseasons:10}[t];
+  var idx={home:0,live:1,scores:2,film:3,schedule:4,allstar:5,standings:6,teams:7,playerstats:8,locations:9,chat:10,pastseasons:11}[t];
   var tabs=document.querySelectorAll('.nav-tab');
   if(tabs[idx]) tabs[idx].classList.add('active');
   var mtabs=document.querySelectorAll('.mobile-tab');
@@ -3865,6 +4022,7 @@ function showTab(t){
   if(t==='teams')       { var b=document.getElementById('team-banner');if(b){b.remove();document.getElementById('p-search').value='';} renderTeams(); }
   if(t==='playerstats') renderPlayerStats();
   if(t==='locations')   renderLocations();
+  if(t==='chat')        renderChat();
   if(t==='pastseasons') renderPastSeasons();
   var np=document.getElementById('nav-past'); if(np) np.style.color=(t==='pastseasons')?'var(--orange)':'';
   lsvVisibility();
