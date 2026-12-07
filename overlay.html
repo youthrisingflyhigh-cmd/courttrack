@@ -17,6 +17,7 @@
     ct=<division>   which division's game to show (same value as scoreboard.html — copy it from there)
     pos=top         put the bar at the top instead of the bottom
     align=left      put the bar at the left instead of the middle
+    narrow=1        a slimmer bar (about two-thirds of the width) — use with align=left to leave the right side free for another overlay
     scale=1.2       make the bar bigger / smaller (default 1)
     bug=0           hide the Southbay Hoops logo in the corner
     shot=0          hide the shot clock
@@ -24,6 +25,10 @@
     tpc=0           do not take over the screen for the 3-Point Contest
     bg=dark|green   preview in a normal browser (dark), or a green background for chroma-key (green)
     demo=1          fake game with a running clock, no database needed — for lining things up.  demo=tpc  or  demo=final  show the other looks
+    delay=10        hold every update back this many seconds (to line the score up with a delayed video)
+    lift=70         raise the bar this many pixels (on the 1080 canvas) so it clears a video player's own controls
+    feed=parent     used when this page sits on top of a video inside the stats site: the game data comes from that page
+                    (no database connection of its own) — not for OBS
 -->
 <style>
 :root{--gold:#C48420;--panel:rgba(9,9,9,.92);--line:rgba(255,255,255,.10);}
@@ -85,6 +90,13 @@ body.bg-green{background:#00b140;}
 .label{font-size:23px;font-weight:700;letter-spacing:4px;color:#e9c46a;text-transform:uppercase;white-space:nowrap;}
 .tag{align-self:flex-start;background:var(--panel);border:1px solid var(--line);padding:5px 18px;margin:0 0 8px 0;border-radius:9px;}
 .wrap.top .tag{order:2;margin:8px 0 0 0;}
+/* narrow=1: a slimmer bar (about two-thirds of the picture width) for the bottom-left corner, leaving the right side free for another overlay such as BallerCam's */
+body.narrow .badge{width:116px;} body.narrow .badge img{height:92px;width:92px;}
+body.narrow .team{min-width:420px;padding:0 20px 0 30px;gap:14px;} body.narrow .team.away{padding:0 30px 0 20px;}
+body.narrow .tname{font-size:38px;} body.narrow .tmeta{font-size:21px;gap:10px;}
+body.narrow .score{font-size:84px;min-width:96px;}
+body.narrow .center{width:252px;} body.narrow .clock{font-size:62px;} body.narrow .clock.final{font-size:50px;}
+body.narrow .tpc{min-width:900px;}
 </style>
 </head>
 <body>
@@ -142,6 +154,11 @@ var POS=P('pos','bottom')==='top'?'top':'bottom', ALIGN=P('align','center')==='l
 var SCALE=Math.max(.3,Math.min(3,parseFloat(P('scale','1'))||1));
 var SHOW_SHOT=P('shot','1')!=='0', SHOW_TPC=P('tpc','1')!=='0', SHOW_BUG=P('bug','1')!=='0';
 var DEMO=P('demo',''), BG=P('bg','');
+var NARROW=P('narrow','0')==='1', NAME_MAX=NARROW?262:370, NAME_START=NARROW?38:44, NAME_MIN=NARROW?24:28;
+if(NARROW) document.body.classList.add('narrow');
+var FEED=P('feed','')==='parent';                                   // data is handed in by the embedding page
+var LIFT=Math.max(0,Math.min(400,parseInt(P('lift','0'),10)||0));
+var DELAY=Math.max(0,Math.min(120,parseFloat(P('delay','0'))||0));    // seconds
 var $=function(id){ return document.getElementById(id); };
 
 // ---- layout / scaling (designed for 1920 x 1080; scales to any browser-source size) ----
@@ -149,6 +166,7 @@ if(BG==='dark') document.body.classList.add('bg-dark'); if(BG==='green') documen
 var wrap=$('wrap'), stage=$('stage');
 $('mono2').src=$('mono1').src;                                    // the 3-point bar reuses the same logo image
 wrap.className='wrap '+POS+' '+ALIGN;
+wrap.style[POS]=(56+LIFT)+'px';
 $('bug').className=(POS==='top'?'br':'tr'); if(!SHOW_BUG) $('bug').classList.add('hide');
 if(!SHOW_SHOT) $('shot').classList.add('hide');
 var LABEL=P('label',''); if(LABEL){ $('taglabel').textContent=LABEL; $('tag').classList.remove('hide'); }
@@ -169,8 +187,12 @@ function bonusLevel(opp){ return opp>=10?2:(opp>=7?1:0); }       // same rule as
 function dots(used){ used=Math.min(2,used||0); var o='<span class="tl">TO</span><span>'; for(var i=1;i<=2;i++) o+='<span class="'+(i<=used?'off':'on')+'">'+(i<=used?'○':'●')+'</span>'+(i<2?' ':''); return o+'</span>'; }   // lit dot = a timeout still left, like the scoreboard
 function fitText(el,txt,max,start,min){
   el.textContent=txt; var size=start; el.style.fontSize=size+'px';
-  while(el.scrollWidth>max && size>min){ size-=2; el.style.fontSize=size+'px'; }
+  while(el.scrollWidth>max && size>min){ size-=2; el.style.fontSize=size+'px'; }      // the box grows with a long name, so compare against a fixed limit
 }
+// The team names are shrunk to fit. Measure again once the web font has really loaded: the first draw can use a wider stand-in font and would shrink them too much.
+var _names={h:'HOME',a:'AWAY'};
+function fitNames(){ fitText($('hname'),_names.h,NAME_MAX,NAME_START,NAME_MIN); fitText($('aname'),_names.a,NAME_MAX,NAME_START,NAME_MIN); }
+if(document.fonts){ try{ document.fonts.addEventListener('loadingdone',fitNames); document.fonts.load('800 44px "Barlow Condensed"').then(fitNames,function(){}); }catch(e){} }
 function setScore(id,v){
   var el=$(id); v=String(v==null?0:v); if(el.textContent===v) return;
   var up=(parseInt(v,10)||0)>(parseInt(el.textContent,10)||0);
@@ -197,6 +219,15 @@ setInterval(function(){
   if(localShot.running && !localShot.off && localShot.secs>0){ localShot.secs--; renderShot(); }
 },1000);
 
+// ---- delay: updates wait their turn so the score can match a video that runs behind real time ----
+var Qd=[], lastDue=0;
+function later(fn){
+  var now=Date.now(), due=Math.max(now+DELAY*1000,lastDue);
+  if(!Qd.length && due<=now){ lastDue=now; fn(); return; }
+  lastDue=due; Qd.push({due:due,fn:fn});
+}
+setInterval(function(){ var now=Date.now(); while(Qd.length && Qd[0].due<=now) Qd.shift().fn(); },100);
+
 // ---- drawing a game ----
 var teams=[], lastGame=null, finalShown=false, tpcActive=false;
 function showBar(on){ $('bar').classList.toggle('off',!on); }
@@ -204,8 +235,7 @@ function renderGame(g){
   lastGame=g;
   if(!g || (g.homeScore==null && g.awayScore==null)){ showBar(false); return; }
   var ht=teams[g.hi]||{}, at=teams[g.ai]||{};
-  fitText($('hname'),(ht.name||'HOME').toUpperCase(),370,44,28);
-  fitText($('aname'),(at.name||'AWAY').toUpperCase(),370,44,28);
+  _names.h=(ht.name||'HOME').toUpperCase(); _names.a=(at.name||'AWAY').toUpperCase(); fitNames();
   setScore('hscore',g.homeScore||0); setScore('ascore',g.awayScore||0);
   $('hcolor').style.background=ht.color||'#FF4500'; $('acolor').style.background=at.color||'#888';
   var hf=g.hHalfTeamFouls||0, af=g.aHalfTeamFouls||0;
@@ -254,6 +284,17 @@ if(DEMO){
   if(DEMO!=='final' && DEMO!=='tpc') setInterval(function(){                 // a bucket every few seconds, so you can see the score pop
     d.homeScore+=(Math.random()<.5?2:0); d.awayScore+=(Math.random()<.5?3:0); renderGame(d);
   },4500);
+} else if(FEED){
+  addEventListener('message',function(e){
+    if(e.source!==parent) return; var m=e.data; if(!m||m.sbo!==1) return;
+    if(m.type==='delay'){ DELAY=Math.max(0,Math.min(120,parseFloat(m.seconds)||0)); return; }
+    if(m.type==='state'){
+      if(m.teams){ teams=Array.isArray(m.teams)?m.teams.filter(Boolean):[]; }
+      var snap=m.game?JSON.parse(JSON.stringify(m.game)):null, tp=m.tpc?JSON.parse(JSON.stringify(m.tpc)):null;
+      later(function(){ renderGame(snap); renderTpc(tp); });
+    }
+  });
+  try{ parent.postMessage({sbo:1,type:'ready'},'*'); }catch(e){}                    // ask the page for the current game
 } else if(window.firebase){
   firebase.initializeApp({
     apiKey:"AIzaSyAmITPV5C-xbVAqTAJcVsRB7ROO7s_cwzQ",
@@ -272,14 +313,14 @@ if(DEMO){
   });
   var KEYS=['homeScore','awayScore','hi','ai','q','status','date','hHalfTeamFouls','aHalfTeamFouls','hTimeoutsUsed','aTimeoutsUsed','clock','shotClock'];
   var G={}, seen={}, seenN=0, queued=false;
-  function queue(){ if(queued||seenN<KEYS.length) return; queued=true; setTimeout(function(){ queued=false; renderGame(G); },0); }   // fields saved together are drawn once
+  function queue(){ if(queued||seenN<KEYS.length) return; queued=true; setTimeout(function(){ queued=false; var snap=JSON.parse(JSON.stringify(G)); later(function(){ renderGame(snap); }); },0); }   // fields saved together are drawn once
   KEYS.forEach(function(k){
     db.ref(ctPath('game/'+k)).on('value',function(snap){ G[k]=snap.val(); if(!seen[k]){ seen[k]=true; seenN++; } queue(); });
   });
   db.ref(ctPath('game/liveScore')).on('value',function(s){          // fast path: the score shows the moment a tap is saved
-    var sc=s.val(); if(!sc) return; setScore('hscore',sc.home||0); setScore('ascore',sc.away||0);
+    var sc=s.val(); if(!sc) return; later(function(){ setScore('hscore',sc.home||0); setScore('ascore',sc.away||0); });
   });
-  db.ref(ctPath('threePointContest')).on('value',function(s){ renderTpc(s.val()); });
+  db.ref(ctPath('threePointContest')).on('value',function(s){ var v=s.val(); later(function(){ renderTpc(v); }); });
 }
 })();
 </script>

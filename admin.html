@@ -2924,7 +2924,7 @@ function runMoveGame(){
     Object.keys(statsObj).forEach(function(num){
       var gs=statsObj[num], ps=playerStats[teamName][num];
       if(!ps) return;
-      ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss'].forEach(function(k){
+      ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm'].forEach(function(k){
         ps[k]=Math.max(0,(ps[k]||0)-(gs[k]||0));
       });
       ps.gp=Math.max(0,(ps.gp||0)-1);
@@ -2973,9 +2973,9 @@ function runMoveGame(){
               if(!targetStats[teamName]) targetStats[teamName]={};
               Object.keys(statsObj).forEach(function(num){
                 var gs=statsObj[num];
-                if(!targetStats[teamName][num]) targetStats[teamName][num]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,gp:0};
+                if(!targetStats[teamName][num]) targetStats[teamName][num]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,tfgm:0,t3pm:0,tftm:0,gp:0};
                 var ps=targetStats[teamName][num];
-                ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss'].forEach(function(k){
+                ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm'].forEach(function(k){
                   ps[k]=(ps[k]||0)+(gs[k]||0);
                 });
                 ps.gp=(ps.gp||0)+1;
@@ -3558,7 +3558,7 @@ function runPlayerLookup(){
         if(_lkFirst(p.name)!==q) return;
         var st=(g[s.sk]||{})[p.num];
         var inLineup=(g[s.lk]||[]).some(function(n){ return String(n)===String(p.num); });
-        var did=inLineup||(st&&['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss'].some(function(k){ return (st[k]||0)>0; }));
+        var did=inLineup||(st&&['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm'].some(function(k){ return (st[k]||0)>0; }));
         if(!did) return;
         var teamObj=teams.filter(function(t){ return _nt(t.name)===_nt(s.team); })[0];
         played.push({g:g,sk:s.sk,num:String(p.num),name:p.name,teamObj:teamObj,isHome:s.isHome,team:s.team,st:st||{}});
@@ -3638,7 +3638,7 @@ function runFixPlayerGames(){
   _lookupFix.forEach(function(f){
     var r=f.r, g=r.g, t=r.teamObj;
     var tm=playerStats[t.name]||(playerStats[t.name]={});
-    var dest=tm[f.target]||(tm[f.target]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,gp:0,games:[]});
+    var dest=tm[f.target]||(tm[f.target]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,tfgm:0,t3pm:0,tftm:0,gp:0,games:[]});
     dest.games=toArr(dest.games).slice();
     if(dest.games.some(function(x){ return x && x.gameId===g.id; })) return;
     var logObj;
@@ -3685,7 +3685,7 @@ function _dpFirst(name){
 function _dpActive(entry,lineup,num){
   if(!entry) return false;
   if((lineup||[]).some(function(n){ return String(n)===String(num); })) return true;
-  return ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss'].some(function(k){ return (entry[k]||0)>0; });
+  return ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm'].some(function(k){ return (entry[k]||0)>0; });
 }
 // Everything after the first word: "Mike R" -> "r", "Dez" -> "".
 function _dpLast(name){
@@ -3792,7 +3792,7 @@ function renderDupPlayers(){
 function mergeOnePlayerEntry(teamName,fromNum,intoNum,intoName){
   fromNum=String(fromNum); intoNum=String(intoNum);
   var patched=0, shared=0;
-  var STATK=['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss'];
+  var STATK=['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm'];
   toArr(gameHistory).forEach(function(g){
     _dpSides(g,teamName).forEach(function(s){
       var st=g[s.statsKey]; if(!st || !st[fromNum]) return;
@@ -3832,9 +3832,9 @@ function mergeOnePlayerEntry(teamName,fromNum,intoNum,intoName){
   var tm=playerStats[teamName]||(playerStats[teamName]={});
   var fromTotals=tm[fromNum];
   if(fromTotals){
-    if(!tm[intoNum]) tm[intoNum]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,gp:0,games:[]};
+    if(!tm[intoNum]) tm[intoNum]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,tfgm:0,t3pm:0,tftm:0,gp:0,games:[]};
     var into=tm[intoNum];
-    ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','gp'].forEach(function(k){ into[k]=(into[k]||0)+(fromTotals[k]||0); });
+    ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm','gp'].forEach(function(k){ into[k]=(into[k]||0)+(fromTotals[k]||0); });
     // A game both numbers played was counted once for each — it's one game.
     into.gp=Math.max(0,(into.gp||0)-shared);
     var fromGames=toArr(fromTotals.games);
@@ -4098,7 +4098,7 @@ function runDeleteGame(){
     Object.keys(statsObj).forEach(function(num){
       var gs=statsObj[num], ps=playerStats[teamName][num];
       if(!ps) return;
-      ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss'].forEach(function(k){
+      ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm'].forEach(function(k){
         ps[k]=Math.max(0,(ps[k]||0)-(gs[k]||0));
       });
       ps.gp=Math.max(0,(ps.gp||0)-1);
@@ -4595,7 +4595,7 @@ function renameSelectedTeam(){
 // under whoever holds that number TODAY. So giving a new player a number that
 // someone else wore in earlier games makes that person's stats appear under
 // the new player. This finds that situation so we can warn before it happens.
-var _STAT_KEYS=['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss'];
+var _STAT_KEYS=['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm'];
 function _hasAnyStat(s){ return !!s && _STAT_KEYS.some(function(k){ return (s[k]||0)>0; }); }
 function _firstNameKey(n){ return String(n||'').trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9]/g,''); }
 function numberHistoryConflict(teamName,num,newName){
@@ -4878,7 +4878,7 @@ function confirmStartGame(){
   if(lineupHomeSel.length!==lineupNeeded(hi)||lineupAwaySel.length!==lineupNeeded(ai))return;
   var _irStarter=function(ti,sel){ return (teams[ti].players||[]).some(function(p){ return p&&p.ir&&sel.indexOf(p.num)!==-1; }); };
   if(_irStarter(hi,lineupHomeSel)||_irStarter(ai,lineupAwaySel)){ alert('A player on injured reserve (IR) is in the starting lineup — take them out of the lineup, or take them off IR in Setup.'); return; }
-  function mk(pl){var s={};pl.forEach(function(p){s[p.num]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,foul:0,tech:0};});return s;}
+  function mk(pl){var s={};pl.forEach(function(p){s[p.num]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,tfgm:0,t3pm:0,tftm:0,foul:0,tech:0};});return s;}
   function mkStatus(pl,starters,outs){var s={};pl.forEach(function(p){s[p.num]=starters.indexOf(p.num)!==-1?'IN':(outs.indexOf(p.num)!==-1?'OUT':'SUB');});return s;}
   var homeSelSnap=lineupHomeSel.slice(), awaySelSnap=lineupAwaySel.slice();
   var homeOutSnap=lineupHomeOut.slice(), awayOutSnap=lineupAwayOut.slice();
@@ -5647,16 +5647,18 @@ function finishGame(){
     // never suited up or sat the whole game on the bench.
     function didPlay(num,gs,lineupArr){
       if(lineupArr && lineupArr.indexOf(num)!==-1) return true;
-      return ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','foul','tech'].some(function(k){return (gs[k]||0)>0;});
+      return ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm','foul','tech'].some(function(k){return (gs[k]||0)>0;});
     }
+    var _trk=_gameTracksMisses(game.hStats,game.aStats);
     function accum(teamName,players,statsObj,lineupArr){
       if(!playerStats[teamName])playerStats[teamName]={};
       players.forEach(function(p){
         var gs=statsObj[p.num]||{};
         if(!didPlay(p.num,gs,lineupArr)) return;
-        if(!playerStats[teamName][p.num])playerStats[teamName][p.num]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,gp:0};
+        if(!playerStats[teamName][p.num])playerStats[teamName][p.num]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,tfgm:0,t3pm:0,tftm:0,gp:0};
         var ps=playerStats[teamName][p.num];
-        ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss'].forEach(function(k){ps[k]=(ps[k]||0)+(gs[k]||0);});
+        ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm'].forEach(function(k){ps[k]=(ps[k]||0)+(gs[k]||0);});
+        if(_trk){ ps.tfgm=(ps.tfgm||0)+(gs.fgm||0)+(gs['3pm']||0); ps.t3pm=(ps.t3pm||0)+(gs['3pm']||0); ps.tftm=(ps.tftm||0)+(gs.ftm||0); }
         ps.gp++;
       });
     }
@@ -5693,7 +5695,7 @@ function finishGame(){
         var s=statsObj[p.num]||{};
         if(!didPlay(p.num,s,lineupArr)) return;
         if(!playerStats[teamName])playerStats[teamName]={};
-        if(!playerStats[teamName][p.num])playerStats[teamName][p.num]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,gp:0,games:[]};
+        if(!playerStats[teamName][p.num])playerStats[teamName][p.num]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,tfgm:0,t3pm:0,tftm:0,gp:0,games:[]};
         if(!playerStats[teamName][p.num].games)playerStats[teamName][p.num].games=[];
         playerStats[teamName][p.num].games.push({
           gameId:gameId,date:game.date,opp:teamName===hn?an:hn,
@@ -5820,7 +5822,7 @@ function computeRebuiltPlayerStats(histInput){
   // gets credited with a game played even if they never suited up.
   function didPlayRebuild(gs,lineupArr,num){
     if(lineupArr && lineupArr.indexOf(num)!==-1) return true;
-    return ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss'].some(function(k){return (gs[k]||0)>0;});
+    return ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm'].some(function(k){return (gs[k]||0)>0;});
   }
   function accumRebuild(teamName,players,statsObj,gameMeta,lineupArr){
     if(!teamName || !players) return;
@@ -5828,9 +5830,10 @@ function computeRebuiltPlayerStats(histInput){
     players.forEach(function(p){
       var gs=(statsObj&&statsObj[p.num])||{};
       if(!didPlayRebuild(gs,lineupArr,p.num)) return;
-      if(!rebuilt[teamName][p.num]) rebuilt[teamName][p.num]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,gp:0,games:[]};
+      if(!rebuilt[teamName][p.num]) rebuilt[teamName][p.num]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,tfgm:0,t3pm:0,tftm:0,gp:0,games:[]};
       var ps=rebuilt[teamName][p.num];
-      ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss'].forEach(function(k){ ps[k]=(ps[k]||0)+(gs[k]||0); });
+      ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm'].forEach(function(k){ ps[k]=(ps[k]||0)+(gs[k]||0); });
+      if(gameMeta.trk){ ps.tfgm=(ps.tfgm||0)+(gs.fgm||0)+(gs['3pm']||0); ps.t3pm=(ps.t3pm||0)+(gs['3pm']||0); ps.tftm=(ps.tftm||0)+(gs.ftm||0); }
       ps.gp++;
       ps.games.push({
         gameId:gameMeta.id,date:gameMeta.date,opp:gameMeta.opp,
@@ -5847,8 +5850,9 @@ function computeRebuiltPlayerStats(histInput){
   chronological.forEach(function(g){
     if(!g || !g.home || !g.away || g.isAllStar) return;      // All-Star games never count toward season stats
     var hWin = (g.homeScore||0) > (g.awayScore||0);
-    accumRebuild(g.home, g.homePlayers, g.hStats, {id:g.id, date:g.date, opp:g.away, result:hWin?'W':'L'}, g.hLineup);
-    accumRebuild(g.away, g.awayPlayers, g.aStats, {id:g.id, date:g.date, opp:g.home, result:hWin?'L':'W'}, g.aLineup);
+    var _trkG=_gameTracksMisses(g.hStats,g.aStats);
+    accumRebuild(g.home, g.homePlayers, g.hStats, {id:g.id, date:g.date, opp:g.away, result:hWin?'W':'L', trk:_trkG}, g.hLineup);
+    accumRebuild(g.away, g.awayPlayers, g.aStats, {id:g.id, date:g.date, opp:g.home, result:hWin?'L':'W', trk:_trkG}, g.aLineup);
   });
   return rebuilt;
 }
@@ -6630,9 +6634,9 @@ function mergePlayerStats(){
   // Also merge the season-total accumulator directly, so it's correct
   // immediately even before the rebuild below runs.
   if(!playerStats[intoTeam]) playerStats[intoTeam]={};
-  if(!playerStats[intoTeam][intoNum]) playerStats[intoTeam][intoNum]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,gp:0,games:[]};
+  if(!playerStats[intoTeam][intoNum]) playerStats[intoTeam][intoNum]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,tfgm:0,t3pm:0,tftm:0,gp:0,games:[]};
   var into=playerStats[intoTeam][intoNum];
-  ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','gp'].forEach(function(k){ into[k]=(into[k]||0)+(fromStats[k]||0); });
+  ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm','gp'].forEach(function(k){ into[k]=(into[k]||0)+(fromStats[k]||0); });
   if(fromStats.games && fromStats.games.length){
     if(!into.games) into.games=[];
     into.games=into.games.concat(fromStats.games);
@@ -6680,7 +6684,7 @@ function transferPlayerStat(){
 
   fromStats[statKey]=Math.max(0,have-amount);
   if(!playerStats[toTeam]) playerStats[toTeam]={};
-  if(!playerStats[toTeam][toNum]) playerStats[toTeam][toNum]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,gp:0,games:[]};
+  if(!playerStats[toTeam][toNum]) playerStats[toTeam][toNum]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,tfgm:0,t3pm:0,tftm:0,gp:0,games:[]};
   var toStats=playerStats[toTeam][toNum];
   toStats[statKey]=(toStats[statKey]||0)+amount;
 
@@ -6728,7 +6732,7 @@ function transferGameBoxScoreStat(){
   if(!confirm('In '+g.home+' vs '+g.away+' ('+(g.date||'')+'), move '+amount+' '+statLabel+' from '+fromName+' to '+toName+'?\n\n'+fromName+' currently has '+have+' '+statLabel+' in this game — this will leave them with '+Math.max(0,have-amount)+'.\n\nThis fixes the actual game record, then re-rebuilds season totals from history automatically.')) return;
 
   fromStatsObj[fromNum][statKey]=Math.max(0,have-amount);
-  if(!toStatsObj[toNum]) toStatsObj[toNum]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0};
+  if(!toStatsObj[toNum]) toStatsObj[toNum]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,tfgm:0,t3pm:0,tftm:0};
   toStatsObj[toNum][statKey]=(toStatsObj[toNum][statKey]||0)+amount;
 
   if(!_dataFullyLoaded){
@@ -7109,7 +7113,7 @@ function saveLivePlayer(){
     roster.push({name:name,num:num,pos:pos});
     // Put them into THIS live game straight away (a zeroed stat line, on the bench), so the saved game is complete
     // even before their first stat and a refresh right after adding them shows them as normal.
-    var zero=function(){ return {pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,foul:0,tech:0}; };
+    var zero=function(){ return {pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,tfgm:0,t3pm:0,tftm:0,foul:0,tech:0}; };
     if(isH){ game.hStats=_asPlainObject(game.hStats); game.hStatus=_asPlainObject(game.hStatus);
              if(!game.hStats[String(num)]) game.hStats[String(num)]=zero(); if(game.hStatus[String(num)]===undefined) game.hStatus[String(num)]='SUB'; }
     else   { game.aStats=_asPlainObject(game.aStats); game.aStatus=_asPlainObject(game.aStatus);
@@ -7533,7 +7537,7 @@ function adjustPointsSide(side,delta){
   if(selNum===null||selNum===undefined){ alert('Select a player first.'); return; }
   var st=isH?game.hStats:game.aStats;
   var stKey=st[selNum]!==undefined?selNum:String(selNum);
-  if(st[stKey]===undefined){ st[stKey]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,foul:0,tech:0}; }
+  if(st[stKey]===undefined){ st[stKey]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,tfgm:0,t3pm:0,tftm:0,foul:0,tech:0}; }
   var amtInput=document.getElementById('manual-pts-'+side);
   var amt=amtInput?parseInt(amtInput.value):1;
   if(isNaN(amt)||amt<1) amt=1;
@@ -7651,7 +7655,7 @@ function doStatSide(side,key,pts,neg,decr){
   var stKey=st[selNum]!==undefined?selNum:String(selNum);
   if(st[stKey]===undefined){
     // Initialize stats for this player if missing
-    st[stKey]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,foul:0,tech:0};
+    st[stKey]={pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,tfgm:0,t3pm:0,tftm:0,foul:0,tech:0};
   }
   selNum=stKey;
   {
@@ -7976,7 +7980,14 @@ function _shootTxt(s){
   var p3=s['3pm']||0, fgm=(s.fgm||0)+p3, ft=s.ftm||0;
   return 'FG '+fgm+'/'+(fgm+m2+m3)+' \u00b7 3P '+p3+'/'+(p3+m3)+' \u00b7 FT '+ft+'/'+(ft+mf);
 }
-function _shootAdd(T,s){ s=s||{}; ['fgm','3pm','ftm','miss','miss3','ftmiss'].forEach(function(k){ T[k]=(T[k]||0)+(s[k]||0); }); }
+function _shootAdd(T,s){ s=s||{}; ['fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm'].forEach(function(k){ T[k]=(T[k]||0)+(s[k]||0); }); }
+
+// A game "tracks misses" if anyone had a Miss tapped in it. Only those games count toward FG% / 3P% / FT%
+// (older games have makes but no recorded misses, so they would inflate the percentages).
+function _gameTracksMisses(h,a){
+  return [h,a].some(function(st){ return Object.keys(st||{}).some(function(n){ var s=st[n]||{}; return ((s.miss||0)+(s.miss3||0)+(s.ftmiss||0))>0; }); });
+}
+function _pct(m,att){ return att>0 ? Math.round(m/att*100)+'%' : '\u2014'; }
 
 function renderBox(){
   if(!game)return;
@@ -9910,6 +9921,9 @@ function loadGamePlayers(){
         +'<td>'+inp(side,p.num,'fgm',s.fgm)+'</td>'
         +'<td>'+inp(side,p.num,'3pm',s['3pm'])+'</td>'
         +'<td>'+inp(side,p.num,'ftm',s.ftm)+'</td>'
+        +'<td>'+inp(side,p.num,'miss',s.miss)+'</td>'
+        +'<td>'+inp(side,p.num,'miss3',s.miss3)+'</td>'
+        +'<td>'+inp(side,p.num,'ftmiss',s.ftmiss)+'</td>'
         +'</tr>';
     }).join('');
     return '<div style="overflow-x:auto;margin-bottom:14px;">'
@@ -9917,7 +9931,7 @@ function loadGamePlayers(){
       +emptyNote
       +'<table style="border-collapse:collapse;width:100%;">'
       +'<thead><tr style="color:var(--muted);font-size:10px;text-align:center;">'
-      +'<th></th><th style="text-align:left;">Player</th><th title="Minutes on the court (m:ss)">MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>FGM</th><th>3PM</th><th>FTM</th>'
+      +'<th></th><th style="text-align:left;">Player</th><th title="Minutes on the court (m:ss)">MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>FGM</th><th>3PM</th><th>FTM</th><th title="2-point misses">2PX</th><th title="3-point misses">3PX</th><th title="Free throw misses">FTX</th>'
       +'</tr></thead><tbody id="box-tbody-'+side+'">'+rows+'</tbody></table>'
       +'<button onclick="addBoxPlayerRow(\''+side+'\')" style="margin-top:8px;padding:7px 12px;background:var(--dark3);color:#fff;border:1px dashed #666;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">＋ Add player</button>'
       +'</div>';
@@ -9958,6 +9972,15 @@ function saveStatCorrection(){
     var target=side==='home'?hStats:aStats;
     if(!target[num]) target[num]={};
     target[num][stat]=val;
+  });
+
+  // Keep stats this editor has no box for (fouls, techs) so saving never erases them
+  [[g.hStats,hStats],[g.aStats,aStats]].forEach(function(pr){
+    var oldS=pr[0]||{}, nw=pr[1];
+    Object.keys(oldS).forEach(function(n){
+      if(!nw[n]) return;
+      Object.keys(oldS[n]||{}).forEach(function(k){ if(nw[n][k]===undefined) nw[n][k]=oldS[n][k]; });
+    });
   });
 
   // ---- minutes on the court ("m:ss", or whole minutes); blank = no entry ----

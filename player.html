@@ -651,6 +651,7 @@ body.lsv-lock{overflow:hidden;}
       <th id="th-td" onclick="setStatTab('td')" style="cursor:pointer;" title="Triple-doubles: games with 10+ in three of PTS / REB / AST / STL / BLK">TD</th>
       <th>GP</th>
       <th id="th-mpg" onclick="setStatTab('mpg')" style="cursor:pointer;" title="Minutes per game, from games where playing time was tracked">MPG</th>
+      <th title="Field goal % (2s and 3s), from games where misses were tracked">FG%</th><th title="3-point %, from games where misses were tracked">3P%</th><th title="Free throw %, from games where misses were tracked">FT%</th>
     </tr></thead>
     <tbody id="p-body"></tbody></table>
   </div>
@@ -914,7 +915,14 @@ function _shootTxt(s){
   var p3=s['3pm']||0, fgm=(s.fgm||0)+p3, ft=s.ftm||0;
   return 'FG '+fgm+'/'+(fgm+m2+m3)+' \u00b7 3P '+p3+'/'+(p3+m3)+' \u00b7 FT '+ft+'/'+(ft+mf);
 }
-function _shootAdd(T,s){ s=s||{}; ['fgm','3pm','ftm','miss','miss3','ftmiss'].forEach(function(k){ T[k]=(T[k]||0)+(s[k]||0); }); }
+function _shootAdd(T,s){ s=s||{}; ['fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm'].forEach(function(k){ T[k]=(T[k]||0)+(s[k]||0); }); }
+
+// A game "tracks misses" if anyone had a Miss tapped in it. Only those games count toward FG% / 3P% / FT%
+// (older games have makes but no recorded misses, so they would inflate the percentages).
+function _gameTracksMisses(h,a){
+  return [h,a].some(function(st){ return Object.keys(st||{}).some(function(n){ var s=st[n]||{}; return ((s.miss||0)+(s.miss3||0)+(s.ftmiss||0))>0; }); });
+}
+function _pct(m,att){ return att>0 ? Math.round(m/att*100)+'%' : '\u2014'; }
 
 function toArr(v){
   if(!v) return [];
@@ -1418,7 +1426,7 @@ function normTeam(s){ return (s||'').toString().toLowerCase().replace(/[^a-z0-9]
 // team under a different spelling.
 function teamPlayerStats(t){
   var tn=normTeam(t.name), out={};
-  var NUMK=['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','gp'];
+  var NUMK=['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm','gp'];
   Object.keys(playerStats||{}).forEach(function(key){
     if(normTeam(key)!==tn) return;
     var src=playerStats[key]||{};
@@ -1528,7 +1536,7 @@ function getMergedPlayerRows(){
         byName[key]={
           p:{num:numKey,name:name},
           teamName:t.name, teamColor:t.color||'#FF5C00', isCurrent:isCurrent,
-          s:{pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,gp:0,games:[]}
+          s:{pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fgm:0,'3pm':0,ftm:0,miss:0,miss3:0,ftmiss:0,tfgm:0,t3pm:0,tftm:0,gp:0,games:[]}
         };
         order.push(key);
       }
@@ -1575,7 +1583,7 @@ function getMergedPlayerRows(){
       // where it always has: to whoever resolves for this number.
       var leftoverGp=Math.max(0,(s.gp||0)-logs.length);
       var leftover={}, any=leftoverGp>0;
-      LOGK.concat(['miss']).forEach(function(k){
+      LOGK.concat(['miss','miss3','ftmiss','tfgm','t3pm','tftm']).forEach(function(k){
         leftover[k]=(s[k]||0)-(logSums[k]||0);
         if(leftover[k]!==0) any=true;
       });
@@ -1583,7 +1591,7 @@ function getMergedPlayerRows(){
         var isCurrentNum=t.players.some(function(p){ return String(p.num)===String(numKey); });
         var row2=ensureRow(fallbackName,numKey,isCurrentNum);
         if(row2){
-          LOGK.concat(['miss']).forEach(function(k){ row2.s[k]=(row2.s[k]||0)+leftover[k]; });
+          LOGK.concat(['miss','miss3','ftmiss','tfgm','t3pm','tftm']).forEach(function(k){ row2.s[k]=(row2.s[k]||0)+leftover[k]; });
           row2.s.gp=(row2.s.gp||0)+leftoverGp;
         }
       }
@@ -1610,7 +1618,7 @@ function getMergedPlayerRows(){
       var secSum=0, secGames=0; out.forEach(function(g){ if(g && typeof g.sec==='number'){ secSum+=g.sec; secGames++; } });
       row.s.sec=secSum; row.s.minGP=secGames;
       row.s.gp=Math.max(0,(row.s.gp||0)-dup);
-      ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss'].forEach(function(k){ row.s[k]=Math.max(0,row.s[k]||0); });
+      ['pts','reb','ast','stl','blk','to','fgm','3pm','ftm','miss','miss3','ftmiss','tfgm','t3pm','tftm'].forEach(function(k){ row.s[k]=Math.max(0,row.s[k]||0); });
       merged.push(row);
     });
   });
@@ -3443,8 +3451,11 @@ function renderPlayerStats(){
       +'<td'+(key==='td'?' style="color:var(--orange);font-weight:700;"':'')+'>'+r.td+'</td>'
       +'<td>'+(r.s.gp||0)+'</td>'
       +'<td'+(key==='mpg'?' style="color:var(--orange);font-weight:700;"':'')+' title="'+(r.s.minGP>0?('tracked in '+r.s.minGP+' game'+(r.s.minGP>1?'s':'')):'no playing time tracked yet')+'">'+(r.s.minGP>0?r.mpg.toFixed(1):'—')+'</td>'
+      +'<td>'+_pct(r.s.tfgm||0,(r.s.tfgm||0)+(r.s.miss||0)+(r.s.miss3||0))+'</td>'
+      +'<td>'+_pct(r.s.t3pm||0,(r.s.t3pm||0)+(r.s.miss3||0))+'</td>'
+      +'<td>'+_pct(r.s.tftm||0,(r.s.tftm||0)+(r.s.ftmiss||0))+'</td>'
     +'</tr>';
-  }).join(''):'<tr><td colspan="15" style="text-align:center;color:var(--muted);padding:32px;font-style:italic;">No players found.</td></tr>';
+  }).join(''):'<tr><td colspan="18" style="text-align:center;color:var(--muted);padding:32px;font-style:italic;">No players found.</td></tr>';
 
   // Former players — only shown if there are any
   var formerRows=getFormerPlayers();
