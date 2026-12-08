@@ -2033,7 +2033,7 @@ function renderHomeUpcoming(){
   if(!upcoming.length){
     var past=schedule.filter(function(g){return g&&!g.isBye;});
     if(!past.length){el.innerHTML='<div style="padding:16px 20px;color:var(--muted);font-size:13px;font-style:italic;">No games scheduled yet.</div>';return;}
-    el.innerHTML='<div style="padding:16px 20px;color:var(--muted);font-size:13px;font-style:italic;">No upcoming games.</div>';
+    el.innerHTML='<div style="padding:16px 20px;color:var(--muted);font-size:13px;line-height:1.5;">Regular season is complete. Playoff games show here once they\'re added to the schedule. <a onclick="showTab(\'standings\')" style="color:var(--orange);cursor:pointer;font-weight:700;">See standings</a></div>';
     return;
   }
   el.innerHTML=upcoming.slice(0,6).map(function(g){
@@ -2107,8 +2107,17 @@ function renderHomeTopScorers(){
     }
   });
   
-  var top=Object.values(playerStats).filter(function(r){return r.gp>0;}).sort(function(a,b){return b.pts-a.pts;}).slice(0,5);
-  if(!top.length){el.innerHTML='<div style="padding:16px 20px;color:var(--muted);font-size:13px;font-style:italic;">No stats yet.</div>';return;}
+  var top=Object.values(playerStats).filter(function(r){return r.gp>0 && r.pts>0 && !/^(home|away)$/.test(r.teamName);}).sort(function(a,b){return b.pts-a.pts;}).slice(0,5);
+  // Recent games often carry only the final score, not a box score. Fall back to
+  // season totals (the same numbers League Leaders uses) so this never sits empty.
+  if(!top.length){
+    try{
+      top=getAllPlayers().filter(function(r){return (r.s.gp||0)>0 && (r.s.pts||0)>0;}).map(function(r){
+        return {name:r.p.name,pts:Number(r.s.pts)||0,gp:Number(r.s.gp)||1,teamName:r.teamName};
+      }).sort(function(a,b){return (b.pts/b.gp)-(a.pts/a.gp);}).slice(0,5);
+    }catch(e){ top=[]; }
+  }
+  if(!top.length){el.innerHTML='<div style="padding:16px 20px;color:var(--muted);font-size:13px;font-style:italic;">'+(_psLoaded?'No stats yet.':'Loading…')+'</div>';return;}
   el.innerHTML=top.map(function(r,i){
     var ppg=(r.pts/r.gp).toFixed(1);
     var rkClass=i===0?'r1':i===1?'r2':i===2?'r3':'';
