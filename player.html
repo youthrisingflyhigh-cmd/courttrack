@@ -13,8 +13,8 @@
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://court-track-39271-default-rtdb.firebaseio.com" crossorigin>
 <!-- Fonts load without blocking the first paint (text shows in a fallback font until they arrive). -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap"></noscript>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap"></noscript>
 <style>
 :root{
   --orange:#FF5C00;--gold:#C9A84C;
@@ -446,6 +446,26 @@ body.lsv-lock{overflow:hidden;}
 .ch-msg .ch-act a{font-size:11px;color:#777;cursor:pointer;text-decoration:underline;}
 .ch-ann{background:rgba(255,92,0,0.09);border:1px solid rgba(255,92,0,0.35);border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:14px;color:#eee;white-space:pre-wrap;word-break:break-word;}
 .ch-ann small{display:block;color:var(--orange);font-weight:800;letter-spacing:1px;font-size:10px;text-transform:uppercase;margin-bottom:3px;}
+
+/* ── Southbay Hoops site look (Dec 2026): Bebas headings, SB Hoops orange, gold accent ── */
+:root{--orange:#FF4500;}
+body{background-image:radial-gradient(circle at 15% 0%, rgba(255,69,0,0.06), transparent 40%);}
+nav{border-bottom:1px solid rgba(201,168,76,0.25);}
+.nav-logo{font-family:'Bebas Neue','Barlow Condensed',sans-serif;font-weight:400;font-size:30px;letter-spacing:1px;}
+.nav-logo span{color:var(--gold);}
+.nav-logo small{font-family:'Barlow Condensed',sans-serif;font-weight:700;}
+.nav-tab{font-weight:700;font-size:12px;letter-spacing:0.8px;text-transform:uppercase;}
+.mobile-tab{font-weight:700;letter-spacing:0.8px;text-transform:uppercase;}
+.ticker-bar{background:var(--orange);border-bottom:none;}
+.ticker-item{color:#fff;}
+.ticker-item span{color:#170A04;}
+.ticker-item::before{background:rgba(255,255,255,0.35);}
+.tsc-header span,.split-card-header span,.stats-card-header{font-family:'Bebas Neue','Barlow Condensed',sans-serif;font-weight:400;font-size:26px;letter-spacing:1px;color:var(--white);text-transform:none;}
+.stats-card-header{font-size:22px;}
+.tsc-header a,.split-card-header a{white-space:nowrap;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:1px;text-transform:uppercase;}
+.hero-title,.pp-title,.ps-season-title,.flow-title,.loc-tier-title{font-family:'Bebas Neue','Barlow Condensed',sans-serif;font-weight:400;letter-spacing:1px;}
+.stats-card,.potw-card,.split-card,.top-scorers-card,.team-card{border-radius:10px;}
+.stats-card::before,.potw-card::before,.split-card::before,.top-scorers-card::before,.team-card::before{background:var(--orange);height:3px;}
 </style>
 </head>
 <body>
@@ -455,17 +475,17 @@ body.lsv-lock{overflow:hidden;}
   <div class="nav-logo" onclick="showTab('home')">COURT<span>TRACK</span><small>Powered by YRFH</small></div>
   <!-- Desktop tabs -->
   <div class="nav-tabs nav-tabs-desktop">
-    <button class="nav-tab active" onclick="showTab('home')">🏠 Home</button>
-    <button class="nav-tab" onclick="showTab('live')">🔴 Live</button>
-    <button class="nav-tab" onclick="showTab('scores')">🏆 Scores</button>
-    <button class="nav-tab" onclick="showTab('film')">🎥 Game Film</button>
-    <button class="nav-tab" onclick="showTab('schedule')">📅 Schedule</button>
-    <button class="nav-tab" onclick="showTab('allstar')">⭐ All-Star</button>
-    <button class="nav-tab" onclick="showTab('standings')">📊 Standings</button>
-    <button class="nav-tab" onclick="showTab('teams')">🏀 Teams</button>
-    <button class="nav-tab" onclick="showTab('playerstats')">👤 Player Stats</button>
-    <button class="nav-tab" onclick="showTab('locations')">📍 Locations</button>
-    <button class="nav-tab" onclick="showTab('chat')">💬 Chat</button>
+    <button class="nav-tab active" onclick="showTab('home')">Home</button>
+    <button class="nav-tab" onclick="showTab('live')">Live</button>
+    <button class="nav-tab" onclick="showTab('scores')">Scores</button>
+    <button class="nav-tab" onclick="showTab('film')">Game Film</button>
+    <button class="nav-tab" onclick="showTab('schedule')">Schedule</button>
+    <button class="nav-tab" onclick="showTab('allstar')">All-Star</button>
+    <button class="nav-tab" onclick="showTab('standings')">Standings</button>
+    <button class="nav-tab" onclick="showTab('teams')">Teams</button>
+    <button class="nav-tab" onclick="showTab('playerstats')">Player Stats</button>
+    <button class="nav-tab" onclick="showTab('locations')">Locations</button>
+    <button class="nav-tab" onclick="showTab('chat')">Chat</button>
   </div>
   <!-- Mobile hamburger -->
   <button class="hamburger-btn" id="hamburger-btn" onclick="toggleMenu()" aria-label="Menu">
@@ -482,18 +502,18 @@ body.lsv-lock{overflow:hidden;}
 
 <!-- Mobile dropdown menu -->
 <div class="mobile-menu" id="mobile-menu">
-  <button class="mobile-tab" onclick="showTab('home');closeMenu()">🏠 Home</button>
-  <button class="mobile-tab" onclick="showTab('live');closeMenu()">🔴 Live</button>
-  <button class="mobile-tab" onclick="showTab('scores');closeMenu()">🏆 Scores</button>
-  <button class="mobile-tab" onclick="showTab('film');closeMenu()">🎥 Game Film</button>
-  <button class="mobile-tab" onclick="showTab('schedule');closeMenu()">📅 Schedule</button>
-  <button class="mobile-tab" onclick="showTab('allstar');closeMenu()">⭐ All-Star</button>
-  <button class="mobile-tab" onclick="showTab('standings');closeMenu()">📊 Standings</button>
-  <button class="mobile-tab" onclick="showTab('teams');closeMenu()">🏀 Teams</button>
-  <button class="mobile-tab" onclick="showTab('playerstats');closeMenu()">👤 Player Stats</button>
-  <button class="mobile-tab" onclick="showTab('locations');closeMenu()">📍 Locations</button>
-  <button class="mobile-tab" onclick="showTab('chat');closeMenu()">💬 Chat</button>
-  <button class="mobile-tab" id="mnav-past" style="display:none;" onclick="showTab('pastseasons');closeMenu()">📚 Past Seasons</button>
+  <button class="mobile-tab" onclick="showTab('home');closeMenu()">Home</button>
+  <button class="mobile-tab" onclick="showTab('live');closeMenu()">Live</button>
+  <button class="mobile-tab" onclick="showTab('scores');closeMenu()">Scores</button>
+  <button class="mobile-tab" onclick="showTab('film');closeMenu()">Game Film</button>
+  <button class="mobile-tab" onclick="showTab('schedule');closeMenu()">Schedule</button>
+  <button class="mobile-tab" onclick="showTab('allstar');closeMenu()">All-Star</button>
+  <button class="mobile-tab" onclick="showTab('standings');closeMenu()">Standings</button>
+  <button class="mobile-tab" onclick="showTab('teams');closeMenu()">Teams</button>
+  <button class="mobile-tab" onclick="showTab('playerstats');closeMenu()">Player Stats</button>
+  <button class="mobile-tab" onclick="showTab('locations');closeMenu()">Locations</button>
+  <button class="mobile-tab" onclick="showTab('chat');closeMenu()">Chat</button>
+  <button class="mobile-tab" id="mnav-past" style="display:none;" onclick="showTab('pastseasons');closeMenu()">Past Seasons</button>
 </div>
 
 <!-- ── TICKER ── -->
@@ -539,7 +559,7 @@ body.lsv-lock{overflow:hidden;}
   <!-- LEAGUE LEADERS -->
   <div class="top-scorers-card" style="margin-bottom:1.5rem;">
     <div class="tsc-header">
-      <span>🏆 League Leaders</span>
+      <span>League Leaders</span>
       <a onclick="showTab('playerstats')">See all →</a>
     </div>
     <div id="home-league-leaders" style="display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--line);"><div style="grid-column:1/-1;padding:20px;color:var(--muted);font-size:13px;">Loading…</div></div>
