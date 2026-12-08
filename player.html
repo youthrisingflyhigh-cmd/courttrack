@@ -2026,23 +2026,48 @@ function _gameMins(g,side){
   return any?m:null;
 }
 
+// Playoff dates for the current season (both divisions), shown at the top of
+// Upcoming Schedule until each date has passed. Edit this list each season.
+var HOME_PLAYOFF_DATES=[
+  {date:'2026-12-09', div:'35+', round:'Semifinals',                             venue:'Oak Grove HS Small Gym'},
+  {date:'2026-12-13', div:'40+', round:'Semifinals',                             venue:'Muwekma Ohlone MS'},
+  {date:'2026-12-16', div:'35+', round:'3-Point Contest, All-Star & Championship', venue:'Muwekma Ohlone MS'},
+  {date:'2026-12-20', div:'40+', round:'Championship Event Day',                 venue:'Pioneer HS'}
+];
+function homePlayoffRows(){
+  var today=new Date(); today.setHours(0,0,0,0);
+  return HOME_PLAYOFF_DATES.filter(function(p){
+    var d=new Date(p.date+'T00:00:00'); return d>=today;
+  }).map(function(p){
+    var d=new Date(p.date+'T00:00:00');
+    var lbl=d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+    return '<div class="upcoming-row">'
+      +'<div class="ur-time" style="color:var(--orange);">'+lbl+'</div>'
+      +'<div class="ur-teams"><span style="display:inline-block;font-size:10px;font-weight:800;letter-spacing:1px;padding:2px 6px;border-radius:3px;background:var(--orange);color:#fff;margin-right:8px;">'+gdEsc(p.div)+'</span>'+gdEsc(p.round)+'</div>'
+      +'<div class="ur-day">'+gdEsc(p.venue)+'</div>'
+    +'</div>';
+  });
+}
+
 function renderHomeUpcoming(){
   var el=document.getElementById('home-upcoming-schedule');
+  var po=homePlayoffRows();
   var _homeRes=buildScheduleResults();
   var upcoming=schedule.filter(function(g,i){return g&&!g.isBye&&g.status!=='final'&&!_homeRes[i];});
-  if(!upcoming.length){
-    var past=schedule.filter(function(g){return g&&!g.isBye;});
-    if(!past.length){el.innerHTML='<div style="padding:16px 20px;color:var(--muted);font-size:13px;font-style:italic;">No games scheduled yet.</div>';return;}
-    el.innerHTML='<div style="padding:16px 20px;color:var(--muted);font-size:13px;line-height:1.5;">Regular season is complete. Playoff games show here once they\'re added to the schedule. <a onclick="showTab(\'standings\')" style="color:var(--orange);cursor:pointer;font-weight:700;">See standings</a></div>';
-    return;
-  }
-  el.innerHTML=upcoming.slice(0,6).map(function(g){
+  var rows=upcoming.slice(0,6).map(function(g){
     return '<div class="upcoming-row">'
       +'<div class="ur-time" style="color:var(--orange);">'+(g.time||g.date||'TBD')+'</div>'
       +'<div class="ur-teams"><span style="color:var(--white);font-weight:700;">'+g.home+'</span> <span style="color:var(--muted);">vs</span> <span style="color:var(--white);font-weight:700;">'+g.away+'</span></div>'
       +'<div class="ur-day">'+(g.date||'')+'</div>'
     +'</div>';
-  }).join('');
+  });
+  var all=po.concat(rows).slice(0,8);
+  if(!all.length){
+    var past=schedule.filter(function(g){return g&&!g.isBye;});
+    el.innerHTML='<div style="padding:16px 20px;color:var(--muted);font-size:13px;font-style:italic;">'+(past.length?'No upcoming games.':'No games scheduled yet.')+'</div>';
+    return;
+  }
+  el.innerHTML=all.join('');
 }
 
 function renderHomeLeagueLeaders(){
@@ -2076,58 +2101,64 @@ function renderHomeLeagueLeaders(){
   }).join('');
 }
 
+// Top scorers across every active division (points per game, season to date).
+// Each division's stats are read once and cached; the division name is shown
+// next to each player.
+var _xdivTop=null, _xdivLoading=false;
+function loadCrossDivisionScorers(cb){
+  if(_xdivTop){ cb(_xdivTop); return; }
+  if(_xdivLoading) return; _xdivLoading=true;
+  db.ref('ctIndex/seasons').once('value',function(snap){
+    var list=toArr(snap.val()).filter(function(e){ return e&&e.base&&!e.archived; });
+    if(!list.length){ _xdivLoading=false; _xdivTop=[]; cb(_xdivTop); return; }
+    var rows=[], left=list.length;
+    list.forEach(function(e){
+      var div=_divisionOf(e), got=0, ps={}, tm=[];
+      function done(){
+        if(++got<2) return;
+        tm=toArr(tm).filter(Boolean);
+        Object.keys(ps||{}).forEach(function(teamKey){
+          var t=tm.filter(function(x){ return x&&normTeam(x.name)===normTeam(teamKey); })[0];
+          var roster=t?toArr(t.players).filter(Boolean):[];
+          Object.keys(ps[teamKey]||{}).forEach(function(num){
+            var st=ps[teamKey][num]||{};
+            var gp=Number(st.gp)||toArr(st.games).length||0, pts=Number(st.pts)||0;
+            if(!gp||!pts) return;
+            var pl=roster.filter(function(x){ return x&&String(x.num)===String(num); })[0];
+            var name=(pl&&pl.name)||st.name||null;
+            if(!name) return;
+            rows.push({name:name,pts:pts,gp:gp,teamName:(t&&t.name)||teamKey,div:div});
+          });
+        });
+        if(--left===0){
+          var min2=rows.filter(function(r){ return r.gp>=2; });
+          var pool=min2.length>=5?min2:rows;
+          _xdivTop=pool.sort(function(x,y){ return (y.pts/y.gp)-(x.pts/x.gp); }).slice(0,5);
+          _xdivLoading=false; cb(_xdivTop);
+        }
+      }
+      db.ref(e.base+'/playerStats').once('value',function(v){ ps=v.val()||{}; done(); },function(){ done(); });
+      db.ref(e.base+'/teams').once('value',function(v){ tm=v.val()||[]; done(); },function(){ done(); });
+    });
+  },function(){ _xdivLoading=false; });
+}
+
 function renderHomeTopScorers(){
   var el=document.getElementById('home-top-scorers');
-  var hist=[];
-  try{if(Array.isArray(gameHistory))hist=gameHistory;else if(gameHistory&&typeof gameHistory==='object')hist=Object.values(gameHistory);}catch(e){}
-  hist=hist.filter(function(g){return g&&!g.isAllStar;});
-  
-  // Get stats from recent games only (the 5 latest by date)
-  var recent=gamesChronological(hist).slice(-5);
-  if(!recent.length){el.innerHTML='<div style="padding:16px 20px;color:var(--muted);font-size:13px;font-style:italic;">'+(_histLoaded?'No stats yet.':'Loading…')+'</div>';return;}
-  
-  // Aggregate stats from recent games per player
-  var playerStats={};
-  recent.forEach(function(game){
-    if(game.playerStats){
-      Object.keys(game.playerStats).forEach(function(teamName){
-        var teamStats=game.playerStats[teamName];
-        Object.keys(teamStats).forEach(function(playerNum){
-          var ps=teamStats[playerNum];
-          if(ps&&typeof ps==='object'){
-            var pKey=ps.name||playerNum;
-            if(!playerStats[pKey]){
-              playerStats[pKey]={name:ps.name||pKey,pts:0,gp:0,teamName:teamName,teamColor:game[teamName+'Color']||'#888'};
-            }
-            playerStats[pKey].pts+=(ps.pts||0);
-            playerStats[pKey].gp+=1;
-          }
-        });
-      });
-    }
+  if(!el) return;
+  if(!_xdivTop){ el.innerHTML='<div style="padding:16px 20px;color:var(--muted);font-size:13px;font-style:italic;">Loading…</div>'; }
+  loadCrossDivisionScorers(function(top){
+    if(!top.length){ el.innerHTML='<div style="padding:16px 20px;color:var(--muted);font-size:13px;font-style:italic;">No stats yet.</div>'; return; }
+    el.innerHTML=top.map(function(r,i){
+      var ppg=(r.pts/r.gp).toFixed(1);
+      var rkClass=i===0?'r1':i===1?'r2':i===2?'r3':'';
+      return '<div class="tsc-row">'
+        +'<div class="tsc-rank '+rkClass+'">'+(i+1)+'</div>'
+        +'<div class="tsc-info"><div class="tsc-name">'+gdEsc(r.name)+'</div><div class="tsc-team">'+gdEsc(r.teamName)+' · <span style="color:var(--gold);font-weight:700;">'+gdEsc(r.div)+'</span></div></div>'
+        +'<div><div class="tsc-val">'+ppg+'</div><div class="tsc-lbl">PPG</div></div>'
+      +'</div>';
+    }).join('');
   });
-  
-  var top=Object.values(playerStats).filter(function(r){return r.gp>0 && r.pts>0 && !/^(home|away)$/.test(r.teamName);}).sort(function(a,b){return b.pts-a.pts;}).slice(0,5);
-  // Recent games often carry only the final score, not a box score. Fall back to
-  // season totals (the same numbers League Leaders uses) so this never sits empty.
-  if(!top.length){
-    try{
-      top=getAllPlayers().filter(function(r){return (r.s.gp||0)>0 && (r.s.pts||0)>0;}).map(function(r){
-        return {name:r.p.name,pts:Number(r.s.pts)||0,gp:Number(r.s.gp)||1,teamName:r.teamName};
-      }).sort(function(a,b){return (b.pts/b.gp)-(a.pts/a.gp);}).slice(0,5);
-    }catch(e){ top=[]; }
-  }
-  if(!top.length){el.innerHTML='<div style="padding:16px 20px;color:var(--muted);font-size:13px;font-style:italic;">'+(_psLoaded?'No stats yet.':'Loading…')+'</div>';return;}
-  el.innerHTML=top.map(function(r,i){
-    var ppg=(r.pts/r.gp).toFixed(1);
-    var rkClass=i===0?'r1':i===1?'r2':i===2?'r3':'';
-    return '<div class="tsc-row">'
-      +'<div class="tsc-rank '+rkClass+'">'+(i+1)+'</div>'
-      +'<div class="tsc-jersey" style="background:var(--orange);color:#fff;">⭐</div>'
-      +'<div class="tsc-info"><div class="tsc-name">'+r.name+'</div><div class="tsc-team">'+r.teamName+'</div></div>'
-      +'<div><div class="tsc-val">'+ppg+'</div><div class="tsc-lbl">PPG</div></div>'
-    +'</div>';
-  }).join('');
 }
 
 // ── HOME SEARCH ──
