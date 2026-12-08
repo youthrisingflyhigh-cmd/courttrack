@@ -485,7 +485,7 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
     <button class="nav-tab" onclick="showTab('teams')">Teams</button>
     <button class="nav-tab" onclick="showTab('playerstats')">Player Stats</button>
     <button class="nav-tab" onclick="showTab('locations')">Locations</button>
-    <button class="nav-tab" onclick="showTab('chat')">Chat</button>
+    <button class="nav-tab" onclick="showTab('chat')">Chat / Stream</button>
   </div>
   <!-- Mobile hamburger -->
   <button class="hamburger-btn" id="hamburger-btn" onclick="toggleMenu()" aria-label="Menu">
@@ -512,7 +512,7 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
   <button class="mobile-tab" onclick="showTab('teams');closeMenu()">Teams</button>
   <button class="mobile-tab" onclick="showTab('playerstats');closeMenu()">Player Stats</button>
   <button class="mobile-tab" onclick="showTab('locations');closeMenu()">Locations</button>
-  <button class="mobile-tab" onclick="showTab('chat');closeMenu()">Chat</button>
+  <button class="mobile-tab" onclick="showTab('chat');closeMenu()">Chat / Stream</button>
   <button class="mobile-tab" id="mnav-past" style="display:none;" onclick="showTab('pastseasons');closeMenu()">Past Seasons</button>
 </div>
 
@@ -733,15 +733,9 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
   <div id="pastseasons-list"><div style="color:var(--muted);font-size:13px;">Loading…</div></div>
 </div>
 
-<div class="page" id="tab-chat"><div class="ch-wrap" id="chat-main"><div class="loading">Loading…</div></div></div>
-
-<div class="page" id="tab-locations">
-  <h2 style="font-size:28px;font-weight:900;color:var(--white);margin-bottom:4px;">Locations</h2>
-  <p style="font-size:13px;color:var(--muted);margin-bottom:1.5rem;">Game venues and courts.</p>
-  <div id="locations-list"><div style="color:var(--muted);font-size:13px;">Loading…</div></div>
-
+<div class="page" id="tab-chat"><div class="ch-wrap" id="chat-main"><div class="loading">Loading…</div></div>
   <!-- LIVE STREAM SECTION -->
-  <div class="stream-card">
+  <div class="stream-card" style="max-width:860px;margin:1.5rem auto;">
     <div class="stream-header">
       <span class="live-dot"></span>
       <h3>Live Stream</h3>
@@ -770,6 +764,13 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
       </div>
     </div>
   </div>
+</div>
+
+<div class="page" id="tab-locations">
+  <h2 style="font-size:28px;font-weight:900;color:var(--white);margin-bottom:4px;">Locations</h2>
+  <p style="font-size:13px;color:var(--muted);margin-bottom:1.5rem;">Game venues and courts.</p>
+  <div id="locations-list"><div style="color:var(--muted);font-size:13px;">Loading…</div></div>
+
 </div>
 
 <!-- ── FIREBASE + JS ── -->
