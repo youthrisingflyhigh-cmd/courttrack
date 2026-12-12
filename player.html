@@ -3245,19 +3245,30 @@ function renderAllStarTab(){
   html+='<p style="font-size:13px;color:var(--muted);margin-bottom:1.5rem;">3-Point Contest + All-Star Game.</p>';
 
   html+='<div style="font-family:\'Barlow Condensed\',sans-serif;font-size:20px;font-weight:900;color:var(--orange);letter-spacing:1px;margin-bottom:0.75rem;">🎯 3-POINT CONTEST</div>';
-  var sorted=(threePointContest.participants||[]).slice().sort(function(a,b){return (b.score||0)-(a.score||0);});
+  // Rounds: contest.round is the round being shot (1 if missing); a
+  // participant below it is out. Still-alive shooters rank first, then
+  // everyone who's out, latest round first.
+  var tpcR=threePointContest.round||1;
+  var tpcPR=function(p){return (p&&p.round)||1;};
+  var sorted=(threePointContest.participants||[]).slice().sort(function(a,b){
+    var ai=tpcPR(a)===tpcR?1:0, bi=tpcPR(b)===tpcR?1:0;
+    return (bi-ai)||(tpcPR(b)-tpcPR(a))||((b.score||0)-(a.score||0));
+  });
+  if(tpcR>1) html+='<p style="font-size:13px;color:#ddd;margin-bottom:0.75rem;"><strong style="color:var(--orange);">Round '+tpcR+'</strong> in progress</p>';
   if(!sorted.length){
     html+='<p style="color:var(--muted);font-style:italic;margin-bottom:2rem;">No participants yet.</p>';
   } else {
     html+='<div class="card" style="margin-bottom:2rem;"><table><thead><tr><th style="text-align:left;">Rank</th><th style="text-align:left;">Name</th><th style="text-align:left;">Team</th><th>Score</th><th>Status</th></tr></thead><tbody>';
     html+=sorted.map(function(p,i){
-      var medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1);
-      return '<tr>'
+      var isOut=tpcPR(p)!==tpcR;
+      var medal=isOut?'—':(i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1));
+      var h=p.history&&typeof p.history==='object'?Object.keys(p.history).sort().map(function(k){return 'R'+k.slice(1)+': '+p.history[k];}).join(' · '):'';
+      return '<tr'+(isOut?' style="opacity:0.5;"':'')+'>'
         +'<td style="text-align:left;">'+medal+'</td>'
-        +'<td style="text-align:left;font-weight:700;">'+gdEsc(p.name)+'</td>'
+        +'<td style="text-align:left;font-weight:700;">'+gdEsc(p.name)+(h?'<div style="font-size:11px;font-weight:400;color:var(--muted);">'+gdEsc(h)+'</div>':'')+'</td>'
         +'<td style="text-align:left;color:var(--muted);">'+gdEsc(p.teamName||'—')+'</td>'
         +'<td style="font-weight:900;color:var(--orange);">'+(p.score||0)+'</td>'
-        +'<td>'+(p.completed?'<span style="color:var(--green);">✓ Done</span>':(p.id===threePointContest.currentId?'<span style="color:var(--orange);">● Shooting</span>':'<span style="color:var(--muted);">Waiting</span>'))+'</td>'
+        +'<td>'+(isOut?'<span style="color:var(--muted);">Out · R'+tpcPR(p)+'</span>':(p.completed?'<span style="color:var(--green);">✓ Done</span>':(p.id===threePointContest.currentId?'<span style="color:var(--orange);">● Shooting</span>':'<span style="color:var(--muted);">Waiting</span>')))+'</td>'
         +'</tr>';
     }).join('');
     html+='</tbody></table></div>';

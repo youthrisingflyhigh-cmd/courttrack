@@ -1210,6 +1210,21 @@ BYE: Ohana, AIM
   </div>
 
   <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header"><h3 id="tpc-round-title">Round 1</h3></div>
+    <div class="card-body">
+      <p id="tpc-round-status" style="font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.5;">—</p>
+      <div class="input-row" style="align-items:center;flex-wrap:wrap;gap:8px;">
+        <span style="font-size:13px;color:#ddd;">Top</span>
+        <input type="number" id="tpc-advance-n" value="3" min="1" style="width:70px;flex:none;"/>
+        <span style="font-size:13px;color:#ddd;">move on</span>
+        <button class="btn btn-orange" id="tpc-advance-btn" onclick="tpcAdvanceRound()">Advance to Round 2 →</button>
+        <button class="btn" id="tpc-back-btn" style="background:var(--dark3);border:1px solid #555;display:none;" onclick="tpcBackRound()">↩ Back a round</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5;">When everyone in this round is done, set how many move on and tap Advance. The winners carry over automatically with their score reset to 0, so nobody has to be added again. Ties at the cutoff all move on. Round scores stay saved in the leaderboard.</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.5rem;">
     <div class="card-header"><h3>Current Shooter</h3></div>
     <div class="card-body">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
@@ -2021,7 +2036,7 @@ function tpcAddParticipant(){
   var teamSel=document.getElementById('tpc-team-select');
   var teamName=teamSel.value||'';
   var id='p_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
-  threePointContest.participants.push({id:id,name:name,teamName:teamName,score:0,completed:false,log:[]});
+  threePointContest.participants.push({id:id,name:name,teamName:teamName,score:0,completed:false,log:[],round:tpcRound()});
   nameInput.value='';
   teamSel.value='';
   tpcSaveState();
@@ -2049,6 +2064,70 @@ function tpcSetCurrentShooter(){
   threePointContest.timerRunning=false;
   tpcSaveState();
   renderTpcUI();
+}
+
+// ── Rounds ──
+// threePointContest.round is the round being shot now (1 if missing, so
+// older saved contests still work). Each participant's .round is the last
+// round they reached; anyone below the current round is out. A finished
+// round's score is kept in p.history['r'+n] and .score is reset for the
+// next round, so winners carry over without being re-added.
+function tpcRound(){ return threePointContest.round||1; }
+function tpcPRound(p){ return (p&&p.round)||1; }
+function tpcInRound(p){ return tpcPRound(p)===tpcRound(); }
+function tpcAdvanceRound(){
+  var R=tpcRound();
+  var inRound=threePointContest.participants.filter(tpcInRound);
+  if(inRound.length<2){ alert('Need at least 2 shooters in this round to advance.'); return; }
+  var n=parseInt(document.getElementById('tpc-advance-n').value,10);
+  if(!n||n<1){ alert('Enter how many move on.'); return; }
+  if(n>=inRound.length){ alert('Top '+n+' would move everyone on. Pick a number smaller than '+inRound.length+'.'); return; }
+  var notDone=inRound.filter(function(p){return !p.completed;});
+  if(notDone.length && !confirm(notDone.length+' shooter(s) haven\'t finished Round '+R+' ('+notDone.map(function(p){return p.name;}).join(', ')+'). Advance anyway with their current scores?')) return;
+  var sorted=inRound.slice().sort(function(a,b){return (b.score||0)-(a.score||0);});
+  var cutoff=sorted[n-1].score||0;
+  var moving=sorted.filter(function(p){return (p.score||0)>=cutoff;});
+  var msg='Round '+R+' → Round '+(R+1)+'\n\nMoving on ('+moving.length+'):\n'+moving.map(function(p){return '• '+p.name+' — '+(p.score||0);}).join('\n');
+  if(moving.length>n) msg+='\n\nTie at '+cutoff+' pts, so '+moving.length+' move on instead of '+n+'. (Run a shoot-off and use "Back a round" if you want exactly '+n+'.)';
+  if(!confirm(msg)) return;
+  tpcTimerStop();
+  inRound.forEach(function(p){
+    if(!p.history||typeof p.history!=='object') p.history={};
+    p.history['r'+R]=p.score||0;
+    p.completed=true;
+  });
+  moving.forEach(function(p){ p.round=R+1; p.score=0; p.completed=false; p.log=[]; });
+  threePointContest.round=R+1;
+  threePointContest.currentId=null;
+  threePointContest.timerSeconds=45;
+  tpcSaveState();
+  renderTpcUI();
+}
+function tpcBackRound(){
+  var R=tpcRound();
+  if(R<=1) return;
+  var cur=threePointContest.participants.filter(tpcInRound);
+  var scored=cur.filter(function(p){return (p.score||0)>0||p.completed;});
+  if(!confirm('Go back to Round '+(R-1)+'?'+(scored.length?' Round '+R+' scores ('+scored.map(function(p){return p.name+' '+(p.score||0);}).join(', ')+') will be cleared.':'')+' Round '+(R-1)+' scores come back.')) return;
+  tpcTimerStop();
+  threePointContest.participants.forEach(function(p){
+    var pr=tpcPRound(p);
+    if(pr===R){ p.round=R-1; p.log=[]; }
+    if(tpcPRound(p)===R-1 && p.history && p.history['r'+(R-1)]!=null){
+      p.score=p.history['r'+(R-1)];
+      p.completed=true;
+      delete p.history['r'+(R-1)];
+    }
+  });
+  threePointContest.round=R-1;
+  threePointContest.currentId=null;
+  threePointContest.timerSeconds=45;
+  tpcSaveState();
+  renderTpcUI();
+}
+function tpcHistoryText(p){
+  var h=p&&p.history; if(!h||typeof h!=='object') return '';
+  return Object.keys(h).sort().map(function(k){return 'R'+k.slice(1)+': '+h[k];}).join(' · ');
 }
 
 function tpcGetCurrent(){
@@ -2148,7 +2227,7 @@ function renderTpcUI(){
   var shooterSel=document.getElementById('tpc-shooter-select');
   if(shooterSel){
     var curShooter=threePointContest.currentId||'';
-    shooterSel.innerHTML='<option value="">-- Select who\'s shooting --</option>'+threePointContest.participants.map(function(p){
+    shooterSel.innerHTML='<option value="">-- Select who\'s shooting --</option>'+threePointContest.participants.filter(tpcInRound).map(function(p){
       return '<option value="'+p.id+'"'+(p.completed?' disabled':'')+'>'+p.name+(p.completed?' (done — '+p.score+' pts)':'')+'</option>';
     }).join('');
     shooterSel.value=curShooter;
@@ -2170,17 +2249,30 @@ function renderTpcUI(){
 
   var lbBody=document.getElementById('tpc-leaderboard-body');
   if(lbBody){
-    var sorted=threePointContest.participants.slice().sort(function(a,b){return (b.score||0)-(a.score||0);});
+    var R=tpcRound();
+    var active=threePointContest.participants.filter(tpcInRound).sort(function(a,b){return (b.score||0)-(a.score||0);});
+    var out=threePointContest.participants.filter(function(p){return !tpcInRound(p);}).sort(function(a,b){return tpcPRound(b)-tpcPRound(a)||(b.score||0)-(a.score||0);});
+    var sorted=active.concat(out);
     lbBody.innerHTML=sorted.length?sorted.map(function(p,i){
-      return '<tr>'
-        +'<td style="text-align:left;">'+(i+1)+'</td>'
-        +'<td style="text-align:left;font-weight:700;">'+p.name+'</td>'
+      var isOut=!tpcInRound(p), hist=tpcHistoryText(p);
+      return '<tr'+(isOut?' style="opacity:0.45;"':'')+'>'
+        +'<td style="text-align:left;">'+(isOut?'—':(i+1))+'</td>'
+        +'<td style="text-align:left;font-weight:700;">'+p.name+(hist?'<div style="font-size:11px;font-weight:400;color:var(--muted);">'+hist+'</div>':'')+'</td>'
         +'<td style="text-align:left;color:var(--muted);">'+(p.teamName||'—')+'</td>'
         +'<td style="font-weight:900;color:var(--orange);">'+(p.score||0)+'</td>'
-        +'<td>'+(p.completed?'<span style="color:var(--green);">✓ Done</span>':(p.id===threePointContest.currentId?'<span style="color:var(--orange);">● Shooting</span>':'<span style="color:var(--muted);">Waiting</span>'))+'</td>'
+        +'<td>'+(isOut?'<span style="color:var(--muted);">Out · R'+tpcPRound(p)+'</span>':(p.completed?'<span style="color:var(--green);">✓ Done</span>':(p.id===threePointContest.currentId?'<span style="color:var(--orange);">● Shooting</span>':'<span style="color:var(--muted);">Waiting</span>')))+'</td>'
         +'<td><button onclick="tpcRemoveParticipant(\''+p.id+'\')" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:14px;">🗑</button></td>'
         +'</tr>';
     }).join(''):'<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px;font-style:italic;">No participants yet.</td></tr>';
+  }
+
+  var rTitle=document.getElementById('tpc-round-title');
+  if(rTitle){
+    var R2=tpcRound(), inR=threePointContest.participants.filter(tpcInRound), done=inR.filter(function(p){return p.completed;}).length;
+    rTitle.textContent='Round '+R2+(R2>1&&inR.length<=3?' · Final':'');
+    document.getElementById('tpc-round-status').innerHTML=inR.length?('<strong style="color:#fff;">'+done+' of '+inR.length+'</strong> shooters done in Round '+R2+'.'+(done===inR.length&&inR.length>1?' Ready to advance, or this is the final.':'')):'Add participants to start Round 1.';
+    document.getElementById('tpc-advance-btn').textContent='Advance to Round '+(R2+1)+' →';
+    document.getElementById('tpc-back-btn').style.display=R2>1?'':'none';
   }
 
   renderAsgUI();
