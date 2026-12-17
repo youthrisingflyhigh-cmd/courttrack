@@ -1202,7 +1202,8 @@ BYE: Ohana, AIM
     <div class="card-header"><h3>Add Participant</h3></div>
     <div class="card-body">
       <div class="input-row">
-        <input type="text" id="tpc-name-input" placeholder="Participant name"/>
+        <select id="tpc-player-pick" onchange="tpcPickPlayer()" style="flex:1;min-width:180px;"><option value="">Pick a player…</option></select>
+        <input type="text" id="tpc-name-input" placeholder="or type a name"/>
         <select id="tpc-team-select" style="flex:1;"><option value="">Team (optional)</option></select>
         <button class="btn btn-orange" onclick="tpcAddParticipant()">+ Add</button>
       </div>
@@ -1272,14 +1273,16 @@ BYE: Ohana, AIM
   <div class="card" style="margin-bottom:1.5rem;">
     <div class="card-header"><h3>All-Star Rosters — Team A vs Team B</h3></div>
     <div class="card-body">
-      <p style="font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.5;">All-Stars come from different teams, so every All-Star Game is simply <strong style="color:#fff;">Team A vs Team B</strong>. Type each team's players, one per line: a number then a name (<code>5 Jose</code>), or just a name and a number is picked for you. Save, then run the game in <strong style="color:#fff;">Live Tracking</strong> by picking Team A vs Team B. It's kept out of the standings and everyone's season stats, and the result shows below and under ⭐ All-Star on the public site.</p>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.5;">All-Stars come from different teams, so every All-Star Game is simply <strong style="color:#fff;">Team A vs Team B</strong>. Pick players from the <strong style="color:#fff;">+ Add a player</strong> menu (their jersey number comes with them), or type them one per line: a number then a name (<code>5 Jose</code>), or just a name and a number is picked for you. Save, then run the game in <strong style="color:#fff;">Live Tracking</strong> by picking Team A vs Team B. It's kept out of the standings and everyone's season stats, and the result shows below and under ⭐ All-Star on the public site.</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
         <div style="flex:1;min-width:190px;">
           <div style="font-size:11px;font-weight:800;letter-spacing:1px;color:var(--orange);margin-bottom:4px;">TEAM A</div>
+          <select id="asg-pick-a" onchange="asgPickPlayer('a')" style="width:100%;margin-bottom:6px;padding:8px;background:var(--dark3);border:1px solid #555;color:#fff;border-radius:8px;font-size:14px;"><option value="">+ Add a player…</option></select>
           <textarea id="asg-roster-a" rows="10" oninput="asgRosterDirty()" placeholder="5 Jose&#10;12 Marcus&#10;Dre&#10;..." style="width:100%;padding:10px;background:var(--dark3);border:1px solid #555;color:#fff;border-radius:8px;font-size:14px;font-family:inherit;resize:vertical;"></textarea>
         </div>
         <div style="flex:1;min-width:190px;">
           <div style="font-size:11px;font-weight:800;letter-spacing:1px;color:var(--orange);margin-bottom:4px;">TEAM B</div>
+          <select id="asg-pick-b" onchange="asgPickPlayer('b')" style="width:100%;margin-bottom:6px;padding:8px;background:var(--dark3);border:1px solid #555;color:#fff;border-radius:8px;font-size:14px;"><option value="">+ Add a player…</option></select>
           <textarea id="asg-roster-b" rows="10" oninput="asgRosterDirty()" placeholder="7 Scott&#10;21 Rob&#10;Isaiah&#10;..." style="width:100%;padding:10px;background:var(--dark3);border:1px solid #555;color:#fff;border-radius:8px;font-size:14px;font-family:inherit;resize:vertical;"></textarea>
         </div>
       </div>
@@ -2320,6 +2323,59 @@ function parseAllStarRoster(text){
   return {players:rows,notes:notes};
 }
 function asgRosterDirty(){ _asgDirty=true; }
+// Every player on this division's regular teams (not Team A/B), for the pick-a-player menus in
+// the All-Star rosters and the 3-point contest, so nobody has to type names.
+var _asgPool=[];
+function asgBuildPool(){
+  _asgPool=[];
+  (teams||[]).forEach(function(t){
+    if(!t||t.isAllStar) return;
+    (t.players||[]).forEach(function(p){ if(p&&p.name) _asgPool.push({name:p.name,num:p.num,team:t.name}); });
+  });
+  _asgPool.sort(function(x,y){ return x.team.localeCompare(y.team)||String(x.name).localeCompare(String(y.name)); });
+  return _asgPool;
+}
+function asgPoolOptions(first){
+  var html='<option value="">'+first+'</option>', cur='';
+  _asgPool.forEach(function(p,i){
+    if(p.team!==cur){ if(cur) html+='</optgroup>'; cur=p.team; html+='<optgroup label="'+String(cur).replace(/"/g,'&quot;')+'">'; }
+    html+='<option value="'+i+'">'+(p.num!=null&&p.num!==''?'#'+p.num+' ':'')+String(p.name).replace(/</g,'&lt;')+'</option>';
+  });
+  if(cur) html+='</optgroup>';
+  return html;
+}
+var _asgPoolSig='';
+function asgFillPickers(){
+  asgBuildPool();
+  // Rebuild only when the player list changed: this runs every second while the 3-point
+  // timer ticks, and rebuilding an open menu would snap it shut.
+  var sig=JSON.stringify(_asgPool);
+  if(sig===_asgPoolSig && document.getElementById('asg-pick-a') && document.getElementById('asg-pick-a').options.length>1) return;
+  _asgPoolSig=sig;
+  ['a','b'].forEach(function(L){ var s=document.getElementById('asg-pick-'+L); if(s) s.innerHTML=asgPoolOptions('+ Add a player…'); });
+  var t=document.getElementById('tpc-player-pick'); if(t) t.innerHTML=asgPoolOptions('Pick a player…');
+}
+function asgPickPlayer(L){
+  var sel=document.getElementById('asg-pick-'+L), p=_asgPool[parseInt(sel.value,10)];
+  sel.value=''; if(!p) return;
+  var boxes={a:document.getElementById('asg-roster-a'),b:document.getElementById('asg-roster-b')};
+  var key=function(n){ return String(n).toLowerCase().replace(/\s+/g,' ').trim(); };
+  var onIt=function(box){ return box.value.split(/\r?\n/).some(function(line){ return key(line.replace(/^#?\s*\d{1,3}\s*[.\-–:)]?\s+/,''))===key(p.name); }); };
+  var other=L==='a'?'b':'a';
+  if(onIt(boxes[L])){ alert(p.name+' is already on Team '+L.toUpperCase()+'.'); return; }
+  if(onIt(boxes[other]) && !confirm(p.name+' is already on Team '+other.toUpperCase()+'. Add to Team '+L.toUpperCase()+' too?')) return;
+  var box=boxes[L], line=(p.num!=null&&p.num!==''?p.num+' ':'')+p.name;
+  box.value=box.value.replace(/\s+$/,'')+(box.value.trim()?'\n':'')+line;
+  asgRosterDirty();
+}
+function tpcPickPlayer(){
+  var sel=document.getElementById('tpc-player-pick'), p=_asgPool[parseInt(sel.value,10)];
+  if(!p) return;
+  document.getElementById('tpc-name-input').value=p.name;
+  var ts=document.getElementById('tpc-team-select'); if(ts) ts.value=p.team;
+  sel.value='';
+  tpcAddParticipant();
+}
 function asgFillRosterBoxes(force){
   var ba=document.getElementById('asg-roster-a'), bb=document.getElementById('asg-roster-b');
   if(!ba||!bb||(_asgDirty&&!force)) return;
@@ -2372,6 +2428,7 @@ function renderAsgUI(){
   var sel=document.getElementById('asg-game-select');
   if(!sel) return;
   asgFillRosterBoxes();
+  asgFillPickers();
   var hist=toArr(gameHistory);
   sel.innerHTML='<option value="">-- Pick from Game History --</option>'+hist.map(function(g){
     return '<option value="'+g.id+'"'+(g.id===asgSelectedGameId?' selected':'')+'>'+(g.date||'?')+' — '+(g.home||'?')+' '+(g.homeScore||0)+'-'+(g.awayScore||0)+' '+(g.away||'?')+'</option>';
