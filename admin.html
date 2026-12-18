@@ -372,6 +372,7 @@ nav{background:rgba(10,10,10,0.96);border-bottom:1px solid rgba(201,168,76,0.25)
     <button class="nav-tab active" onclick="showPage('setup')">Setup</button>
     <button class="nav-tab" onclick="showPage('schedule')">Schedule</button>
     <button class="nav-tab" onclick="showPage('track')">Live Tracking</button>
+    <button class="nav-tab" onclick="showPage('stream')">Live Stream</button>
     <button class="nav-tab" onclick="showPage('threept')">All-Star</button>
     <button class="nav-tab" onclick="showPage('standings')">Standings</button>
     <button class="nav-tab" onclick="showPage('games')">Games</button>
@@ -725,6 +726,7 @@ BYE: Ohana, AIM
   <button class="mobile-tab" onclick="showPage('setup');closeMenu()">Setup</button>
   <button class="mobile-tab" onclick="showPage('schedule');closeMenu()">Schedule</button>
   <button class="mobile-tab" onclick="showPage('track');closeMenu()">Live Tracking</button>
+  <button class="mobile-tab" onclick="showPage('stream');closeMenu()">Live Stream</button>
   <button class="mobile-tab" onclick="showPage('threept');closeMenu()">All-Star</button>
   <button class="mobile-tab" onclick="showPage('standings');closeMenu()">Standings</button>
   <button class="mobile-tab" onclick="showPage('games');closeMenu()">Games</button>
@@ -1370,10 +1372,38 @@ BYE: Ohana, AIM
 
 
 <!-- SETTINGS -->
+<div class="page" id="page-stream">
+  <div style="margin-bottom:1.5rem;">
+    <h2 style="font-size:32px;font-weight:900;color:var(--white);">Live Stream</h2>
+    <p style="font-size:13px;color:var(--muted);margin-top:4px;">Saving for: <strong id="stream-div-label" style="color:var(--gold,#C9A84C);">this division</strong> — pick the right division at the top before you paste.</p>
+  </div>
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header"><h3>📺 Live Stream URL</h3></div>
+    <div class="card-body">
+      <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Paste the YouTube link from the XbotGo app and tap Save. Everyone sees it on the player site’s <strong>Live</strong> tab (with the score on top of the video) and the <strong>Chat / Stream</strong> tab. Tap Clear after the game. Supports YouTube, Twitch, or any embed URL. (In YouTube Studio, keep “Allow embedding” on.)</p>
+      <div class="input-row">
+        <input type="text" id="stream-url-admin" placeholder="Paste the YouTube link, e.g. https://youtube.com/live/..." style="flex:1;"/>
+        <button class="btn btn-orange" onclick="saveStreamURL()">💾 Save</button>
+        <button class="btn btn-ghost" onclick="clearStreamURL()">✕ Clear</button>
+      </div>
+      <div class="input-row" style="margin-top:10px;align-items:center;">
+        <label for="stream-delay-admin" style="font-size:13px;color:var(--muted);">Score delay (seconds)</label>
+        <input type="number" id="stream-delay-admin" min="0" max="120" step="1" value="10" style="width:90px;"/>
+      </div>
+      <div class="input-row" style="margin-top:10px;align-items:center;">
+        <label for="stream-pos-admin" style="font-size:13px;color:var(--muted);">Score bar position</label>
+        <select id="stream-pos-admin" style="min-width:230px;"><option value="left">Bottom left (keeps the right side free)</option><option value="center">Bottom centre</option></select>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:6px;">YouTube’s video runs a few seconds behind the real game, so the score on top of it is held back by this many seconds to match. Do a test stream and adjust — viewers can also nudge it themselves. Bottom left leaves the right side clear for a camera app’s own overlay (BallerCam puts its score there). Press Save after changing the delay or the position.</p>
+      <div id="stream-url-current" style="margin-top:10px;font-size:13px;color:var(--muted);"></div>
+    </div>
+  </div>
+</div>
+
 <div class="page" id="page-settings">
   <div style="margin-bottom:1.5rem;">
     <h2 style="font-size:32px;font-weight:900;color:var(--white);">Settings <span style="font-size:14px;font-weight:400;color:var(--muted);margin-left:8px;">Player view config</span></h2>
-    <p style="font-size:13px;color:var(--muted);margin-top:4px;">Manage locations, Player of the Week, and live stream — all visible to players immediately.</p>
+    <p style="font-size:13px;color:var(--muted);margin-top:4px;">Manage locations and Player of the Week — visible to players immediately. The stream link has its own <strong>Live Stream</strong> tab.</p>
   </div>
   <div class="card" style="margin-bottom:1.5rem;border-color:#7c2d2d;">
     <div class="card-header"><h3>🛟 Data Tools</h3></div>
@@ -1652,27 +1682,6 @@ BYE: Ohana, AIM
 
       <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:6px;">Muted people</div>
       <div id="chat-muted"></div>
-    </div>
-  </div>
-  <div class="card" style="margin-bottom:1.5rem;">
-    <div class="card-header"><h3>📺 Live Stream URL</h3></div>
-    <div class="card-body">
-      <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Set the stream link. Everyone sees it at the top of the <strong>Live</strong> tab, with the score on top of the video. Supports YouTube, Twitch, or any embed URL. (In YouTube Studio, keep “Allow embedding” on.)</p>
-      <div class="input-row">
-        <input type="text" id="stream-url-admin" placeholder="https://youtube.com/watch?v=... or https://twitch.tv/channel" style="flex:1;"/>
-        <button class="btn btn-orange" onclick="saveStreamURL()">💾 Save</button>
-        <button class="btn btn-ghost" onclick="clearStreamURL()">✕ Clear</button>
-      </div>
-      <div class="input-row" style="margin-top:10px;align-items:center;">
-        <label for="stream-delay-admin" style="font-size:13px;color:var(--muted);">Score delay (seconds)</label>
-        <input type="number" id="stream-delay-admin" min="0" max="120" step="1" value="10" style="width:90px;"/>
-      </div>
-      <div class="input-row" style="margin-top:10px;align-items:center;">
-        <label for="stream-pos-admin" style="font-size:13px;color:var(--muted);">Score bar position</label>
-        <select id="stream-pos-admin" style="min-width:230px;"><option value="left">Bottom left (keeps the right side free)</option><option value="center">Bottom centre</option></select>
-      </div>
-      <p style="font-size:12px;color:var(--muted);margin-top:6px;">YouTube’s video runs a few seconds behind the real game, so the score on top of it is held back by this many seconds to match. Do a test stream and adjust — viewers can also nudge it themselves. Bottom left leaves the right side clear for a camera app’s own overlay (BallerCam puts its score there). Press Save after changing the delay or the position.</p>
-      <div id="stream-url-current" style="margin-top:10px;font-size:13px;color:var(--muted);"></div>
     </div>
   </div>
   <div class="card" style="margin-bottom:1.5rem;">
@@ -9600,13 +9609,14 @@ function showPage(p){
   document.querySelectorAll('.mobile-tab').forEach(function(el){el.classList.remove('active');});
   document.getElementById('page-'+p).classList.add('active');
   document.body.classList.toggle('on-track',p==='track');
-  var idx={setup:0,schedule:1,track:2,threept:3,standings:4,games:5,teams:6,settings:7,photos:8,registrations:9}[p];
+  var idx={setup:0,schedule:1,track:2,stream:3,threept:4,standings:5,games:6,teams:7,settings:8,photos:9,registrations:10}[p];
   var tabs=document.querySelectorAll('.nav-tab');
   if(tabs[idx]) tabs[idx].classList.add('active');
   var mtabs=document.querySelectorAll('.mobile-tab');
   if(mtabs[idx]) mtabs[idx].classList.add('active');
   closeMenu();
   if(p==='photos') openPhotosPage();
+  if(p==='stream'){ try{ renderStreamAdmin(); }catch(e){} }
   if(p==='threept'){
     renderTpcUI();
     asgFillRosterBoxes();
@@ -9946,6 +9956,8 @@ function clearStreamURL(){
 }
 
 function renderStreamAdmin(){
+  var dl=document.getElementById('stream-div-label'), ds=document.getElementById('season-division-select');
+  if(dl && ds && ds.selectedIndex>=0 && ds.options[ds.selectedIndex]) dl.textContent=ds.options[ds.selectedIndex].text;
   var el=document.getElementById('stream-url-current');
   if(!el) return;
   var inp=document.getElementById('stream-url-admin'), dl=document.getElementById('stream-delay-admin');
