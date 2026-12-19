@@ -743,25 +743,10 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
     <div class="stream-body">
       <div id="stream-display" class="stream-placeholder">
         <div class="sp-icon">📺</div>
-        <p>No active stream. Paste a YouTube or stream URL below.</p>
+        <p>No game streaming right now. When a game goes live, it plays here.</p>
       </div>
-      <div class="stream-platforms">
-        <div class="platform-badge active" id="plat-youtube" onclick="setPlatform('youtube')">YouTube</div>
-        <div class="platform-badge" id="plat-twitch" onclick="setPlatform('twitch')">Twitch</div>
-        <div class="platform-badge" id="plat-custom" onclick="setPlatform('custom')">Custom URL</div>
-      </div>
-      <div class="stream-input-row">
-        <input class="stream-input" id="stream-url-input" placeholder="Paste YouTube link, e.g. https://youtube.com/watch?v=..." />
-        <button class="stream-btn" onclick="loadStream()">▶ Load Stream</button>
-        <button class="stream-btn" style="background:transparent;border:1px solid #333;color:var(--muted);" onclick="clearStream()">✕ Clear</button>
-      </div>
-      <div class="stream-note">
-        <strong style="color:var(--light);">How to stream your games:</strong><br>
-        1. Go live on YouTube, Twitch, or any platform that gives you a shareable link.<br>
-        2. Paste the stream URL above and click Load Stream.<br>
-        3. Players and fans can watch directly on this page.<br>
-        <em>For YouTube: copy the share URL (e.g. youtube.com/watch?v=...) or the live link.</em>
-      </div>
+      <div id="stream-admin-tag" style="display:none;margin-top:8px;font-size:12px;font-weight:700;letter-spacing:.5px;color:var(--orange);text-transform:uppercase;">● League live stream</div>
+      <input type="hidden" id="stream-url-input"/>
     </div>
   </div>
 </div>
@@ -3787,13 +3772,14 @@ function setPlatform(p){
   else input.placeholder='Paste any embeddable stream URL';
 }
 
-function loadStream(){
+function loadStream(fromAdmin){
   var url=(document.getElementById('stream-url-input').value||'').trim();
   if(!url){alert('Please paste a stream URL first.');return;}
+  _chatStream.manual=!fromAdmin; _chatStream.url=url;
   var embedUrl=null;
   // YouTube
   var ytMatch=url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/live\/)([a-zA-Z0-9_-]{11})/);
-  if(ytMatch) embedUrl='https://www.youtube.com/embed/'+ytMatch[1]+'?autoplay=1&rel=0';
+  if(ytMatch) embedUrl='https://www.youtube.com/embed/'+ytMatch[1]+'?autoplay='+(fromAdmin?0:1)+'&rel=0';   // the league stream waits for a tap, so it never plays over the Live tab's copy
   // Twitch
   var twMatch=url.match(/twitch\.tv\/([a-zA-Z0-9_]+)/);
   if(twMatch) embedUrl='https://player.twitch.tv/?channel='+twMatch[1]+'&parent='+location.hostname+'&autoplay=true';
@@ -3803,13 +3789,31 @@ function loadStream(){
   var display=document.getElementById('stream-display');
   display.className='stream-embed';
   display.innerHTML='<iframe src="'+embedUrl+'" allowfullscreen allow="autoplay; encrypted-media"></iframe>';
+  var tag=document.getElementById('stream-admin-tag'); if(tag) tag.style.display=fromAdmin?'':'none';
 }
 
 function clearStream(){
   var display=document.getElementById('stream-display');
   display.className='stream-placeholder';
-  display.innerHTML='<div class="sp-icon">📺</div><p>No active stream. Paste a YouTube or stream URL below.</p>';
+  display.innerHTML='<div class="sp-icon">📺</div><p>No game streaming right now. When a game goes live, it plays here.</p>';
   document.getElementById('stream-url-input').value='';
+  _chatStream.manual=false; _chatStream.url='';
+  var tag=document.getElementById('stream-admin-tag'); if(tag) tag.style.display='none';
+}
+
+// The Chat / Stream panel also plays the league's stream that admin saved (Settings → Live Stream URL),
+// so fans don't have to paste anything. If a viewer loads their own link, theirs stays until they clear it.
+var _chatStream={manual:false,url:''};
+function syncChatStream(){
+  var input=document.getElementById('stream-url-input'), display=document.getElementById('stream-display');
+  if(!input||!display||_chatStream.manual) return;
+  var url=(streamCfg&&streamCfg.url||'').trim();
+  if(url && /youtube\.com\/live\/|youtube\.com\/watch|youtu\.be\/|twitch\.tv\//i.test(url)){
+    if(_chatStream.url===url) return;
+    input.value=url; loadStream(true);
+  } else if(_chatStream.url){
+    clearStream();
+  }
 }
 
 // ── SHARED LIVE STREAM (top of the Live tab) ──
@@ -3908,6 +3912,7 @@ db.ref(ctPath('settings')).on('value',function(s){
   var v=s.val()||{};
   streamCfg={url:(v.streamURL||'').trim(),delay:v.streamDelay,pos:(v.streamPos==='center'?'center':'left')};      // default: bottom-left, so it never sits on top of a camera's own overlay in the bottom-right
   applyStream();
+  syncChatStream();
 });
 
 // ── TAB NAV ──
