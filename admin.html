@@ -1228,6 +1228,14 @@ BYE: Ohana, AIM
   </div>
 
   <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><h3>Shooting Order</h3><button class="btn" style="background:var(--dark3);border:1px solid #555;padding:6px 12px;font-size:13px;" onclick="tpcShuffleOrder()">🔀 Shuffle</button></div>
+    <div class="card-body">
+      <p style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.5;">Drag ⠿ to move a shooter, or use ▲ ▼. #1 shoots first. The shooter menu below follows this order.</p>
+      <div id="tpc-order-list"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.5rem;">
     <div class="card-header"><h3>Current Shooter</h3></div>
     <div class="card-body">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
@@ -2287,6 +2295,7 @@ function renderTpcUI(){
     document.getElementById('tpc-back-btn').style.display=R2>1?'':'none';
   }
 
+  renderTpcOrder();
   renderAsgUI();
 }
 
@@ -2376,6 +2385,79 @@ function asgPickPlayer(L){
   var box=boxes[L], line=(p.num!=null&&p.num!==''?p.num+' ':'')+p.name;
   box.value=box.value.replace(/\s+$/,'')+(box.value.trim()?'\n':'')+line;
   asgRosterDirty();
+}
+// ── 3-POINT SHOOTING ORDER ──
+// The order of threePointContest.participants is the shooting order. Only this round's shooters
+// are listed; moving one changes its place in the full list, so earlier rounds keep theirs.
+function tpcMoveTo(fromId,toId){
+  var arr=threePointContest.participants, fi=-1, ti=-1;
+  arr.forEach(function(p,i){ if(p.id===fromId) fi=i; if(p.id===toId) ti=i; });
+  if(fi<0||ti<0||fi===ti) return false;
+  var item=arr.splice(fi,1)[0];
+  arr.splice(ti,0,item);
+  return true;
+}
+function tpcMove(id,dir){
+  var list=threePointContest.participants.filter(tpcInRound), i=-1;
+  list.forEach(function(p,k){ if(p.id===id) i=k; });
+  var j=i+dir;
+  if(i<0||j<0||j>=list.length) return;
+  if(tpcMoveTo(id,list[j].id)){ tpcSaveState(); renderTpcUI(); }
+}
+function tpcShuffleOrder(){
+  var list=threePointContest.participants.filter(tpcInRound);
+  if(list.length<2) return;
+  if(!confirm('Shuffle the shooting order for Round '+tpcRound()+'?')) return;
+  var ids=list.map(function(p){ return p.id; });
+  for(var i=ids.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=ids[i]; ids[i]=ids[j]; ids[j]=t; }
+  var slots=[]; threePointContest.participants.forEach(function(p,k){ if(tpcInRound(p)) slots.push(k); });
+  var byId={}; list.forEach(function(p){ byId[p.id]=p; });
+  slots.forEach(function(k,n){ threePointContest.participants[k]=byId[ids[n]]; });
+  tpcSaveState(); renderTpcUI();
+}
+var _tpcDragId=null;
+function renderTpcOrder(){
+  var el=document.getElementById('tpc-order-list'); if(!el) return;
+  var list=threePointContest.participants.filter(tpcInRound);
+  if(!list.length){ el.innerHTML='<div style="text-align:center;color:var(--muted);padding:16px;font-style:italic;">No shooters in this round yet.</div>'; return; }
+  var esc=function(x){ return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;'); };
+  el.innerHTML=list.map(function(p,i){
+    var cur=p.id===threePointContest.currentId, dragging=p.id===_tpcDragId;
+    var tag=p.completed?'<span style="color:var(--green);font-size:12px;">✓ '+(p.score||0)+'</span>':(cur?'<span style="color:var(--orange);font-size:12px;">● Shooting</span>':'');
+    var btn='background:var(--dark3);border:1px solid #555;color:#fff;border-radius:6px;width:34px;height:34px;cursor:pointer;font-size:13px;';
+    return '<div data-tpc-id="'+p.id+'" style="display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:6px;border-radius:8px;border:1px solid '+(dragging?'var(--orange)':'#333')+';background:'+(dragging?'#2a1a10':'var(--dark3)')+';'+(p.completed?'opacity:0.55;':'')+'">'
+      +'<span onpointerdown="tpcDragStart(event,\''+p.id+'\')" title="Drag to move" style="cursor:grab;touch-action:none;user-select:none;font-size:20px;color:var(--muted);padding:2px 6px;">⠿</span>'
+      +'<span style="font-family:\'Barlow Condensed\',sans-serif;font-weight:900;font-size:18px;color:var(--orange);width:26px;">'+(i+1)+'</span>'
+      +'<span style="flex:1;min-width:0;"><span style="font-weight:700;color:#fff;">'+esc(p.name)+'</span>'+(p.teamName?' <span style="color:var(--muted);font-size:12px;">· '+esc(p.teamName)+'</span>':'')+'</span>'
+      +tag
+      +'<button onclick="tpcMove(\''+p.id+'\',-1)" style="'+btn+'"'+(i===0?' disabled':'')+'>▲</button>'
+      +'<button onclick="tpcMove(\''+p.id+'\',1)" style="'+btn+'"'+(i===list.length-1?' disabled':'')+'>▼</button>'
+      +'</div>';
+  }).join('');
+}
+// Pointer-based drag so it works with a mouse and on a phone or tablet. While dragging, the list
+// reorders on screen; the new order is saved once when the drag ends.
+function tpcDragStart(e,id){
+  e.preventDefault();
+  _tpcDragId=id; renderTpcOrder();
+  var moved=false;
+  function onMove(ev){
+    var t=document.elementFromPoint(ev.clientX,ev.clientY), row=t&&t.closest?t.closest('[data-tpc-id]'):null;
+    if(!row) return;
+    var over=row.getAttribute('data-tpc-id');
+    if(over!==_tpcDragId && tpcMoveTo(_tpcDragId,over)){ moved=true; renderTpcOrder(); }
+  }
+  function onUp(){
+    window.removeEventListener('pointermove',onMove);
+    window.removeEventListener('pointerup',onUp);
+    window.removeEventListener('pointercancel',onUp);
+    _tpcDragId=null;
+    if(moved) tpcSaveState();
+    renderTpcUI();
+  }
+  window.addEventListener('pointermove',onMove);
+  window.addEventListener('pointerup',onUp);
+  window.addEventListener('pointercancel',onUp);
 }
 function tpcPickPlayer(){
   var sel=document.getElementById('tpc-player-pick'), p=_asgPool[parseInt(sel.value,10)];
