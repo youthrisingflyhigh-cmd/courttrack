@@ -1192,11 +1192,11 @@ BYE: Ohana, AIM
     <div style="margin-top:1.5rem;">
       <div class="stats-card">
         <div class="stats-card-header" id="home-box-lbl">Home</div>
-        <table><thead><tr><th>#</th><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>FGM</th><th>3PM</th><th>FTM</th><th>SHOOTING</th></tr></thead><tbody id="home-box"></tbody></table>
+        <div style="overflow-x:auto;"><table><thead><tr><th>#</th><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>FGM</th><th>FGA</th><th>FG%</th><th>3PM</th><th>3PA</th><th>3P%</th><th>FTM</th><th>FTA</th><th>FT%</th><th>2PM</th><th>2PA</th><th>2P%</th></tr></thead><tbody id="home-box"></tbody></table></div>
       </div>
       <div class="stats-card">
         <div class="stats-card-header" id="away-box-lbl">Away</div>
-        <table><thead><tr><th>#</th><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>FGM</th><th>3PM</th><th>FTM</th><th>SHOOTING</th></tr></thead><tbody id="away-box"></tbody></table>
+        <div style="overflow-x:auto;"><table><thead><tr><th>#</th><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>FGM</th><th>FGA</th><th>FG%</th><th>3PM</th><th>3PA</th><th>3P%</th><th>FTM</th><th>FTA</th><th>FT%</th><th>2PM</th><th>2PA</th><th>2P%</th></tr></thead><tbody id="away-box"></tbody></table></div>
       </div>
     </div>
   </div>
@@ -8294,6 +8294,19 @@ function confirmReassignLogEntry(entryId){
 
 // ── BOX SCORE (live only, inline in tracking page) ──
 // Shooting line: made/attempted. Attempts exist only for games where the scorekeeper tapped the Miss buttons.
+// Shooting columns: FGM FGA FG% · 3PM 3PA 3P% · FTM FTA FT% · 2PM 2PA 2P%. Attempts (and %) exist only when the
+// scorekeeper tapped the Miss buttons; otherwise attempts and % show "—" and only makes are shown.
+function _shootCells(s){
+  s=s||{}; var m2=s.miss||0,m3=s.miss3||0,mf=s.ftmiss||0, trk=(m2+m3+mf)>0;
+  var p2=s.fgm||0, p3=s['3pm']||0, ft=s.ftm||0, fgm=p2+p3;
+  function pct(m,a){ return !trk?'\u2014':(a?(m/a*100).toFixed(1):'0.0'); }
+  function att(a){ return trk?a:'\u2014'; }
+  var mu=' style="color:var(--muted);"';
+  return '<td>'+fgm+'</td><td>'+att(fgm+m2+m3)+'</td><td'+mu+'>'+pct(fgm,fgm+m2+m3)+'</td>'
+    +'<td>'+p3+'</td><td>'+att(p3+m3)+'</td><td'+mu+'>'+pct(p3,p3+m3)+'</td>'
+    +'<td>'+ft+'</td><td>'+att(ft+mf)+'</td><td'+mu+'>'+pct(ft,ft+mf)+'</td>'
+    +'<td>'+p2+'</td><td>'+att(p2+m2)+'</td><td'+mu+'>'+pct(p2,p2+m2)+'</td>';
+}
 function _shootTxt(s){
   s=s||{}; var m2=s.miss||0,m3=s.miss3||0,mf=s.ftmiss||0;
   if(!(m2+m3+mf)) return '\u2014';
@@ -8323,11 +8336,11 @@ function renderBox(){
         +'<td>'+p.name+'</td><td class="pts-cell">'+(s.pts||0)+'</td>'
         +'<td>'+(s.reb||0)+'</td><td>'+(s.ast||0)+'</td><td>'+(s.stl||0)+'</td>'
         +'<td>'+(s.blk||0)+'</td><td>'+(s.to||0)+'</td>'
-        +'<td>'+(s.fgm||0)+'</td><td>'+(s['3pm']||0)+'</td><td>'+(s.ftm||0)+'</td><td style="white-space:nowrap;font-size:12px;">'+_shootTxt(s)+'</td></tr>';
+        +''+_shootCells(s)+'</tr>';
     }).join('');
     return pr+'<tr class="totals-row"><td></td><td style="color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:1px;">TOTALS</td>'
       +'<td class="pts-cell">'+tP+'</td><td>'+tR+'</td><td>'+tA+'</td><td>'+tS+'</td>'
-      +'<td>'+tB+'</td><td>'+tT+'</td><td>'+tFgm+'</td><td>'+t3+'</td><td>'+tFt+'</td><td style="white-space:nowrap;font-size:12px;">'+_shootTxt(TT)+'</td></tr>';
+      +'<td>'+tB+'</td><td>'+tT+'</td>'+_shootCells(TT)+'</tr>';
   }
   document.getElementById('home-box').innerHTML=rows(ht.players,game.hStats,ht.color);
   document.getElementById('away-box').innerHTML=rows(at.players,game.aStats,at.color);
@@ -8908,10 +8921,10 @@ function renderGames(){
         return '<tr><td><span style="color:'+color+'">#'+p.num+'</span></td><td>'+p.name+'</td>'
           +'<td class="pts-cell">'+(s.pts||0)+'</td><td>'+(s.reb||0)+'</td><td>'+(s.ast||0)+'</td>'
           +'<td>'+(s.stl||0)+'</td><td>'+(s.blk||0)+'</td><td>'+(s.to||0)+'</td>'
-          +'<td>'+(s.fgm||0)+'</td><td>'+(s['3pm']||0)+'</td><td>'+(s.ftm||0)+'</td><td style="white-space:nowrap;font-size:12px;">'+_shootTxt(s)+'</td></tr>';
+          +''+_shootCells(s)+'</tr>';
       }).join('');
       rows+='<tr class="totals-row"><td></td><td style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">TOTALS</td>'
-        +'<td class="pts-cell">'+tP+'</td><td>'+tR+'</td><td>'+tA+'</td><td>'+tS+'</td><td>'+tB+'</td><td>'+tT+'</td><td></td><td></td><td></td><td style="white-space:nowrap;font-size:12px;">'+_shootTxt(TT)+'</td></tr>';
+        +'<td class="pts-cell">'+tP+'</td><td>'+tR+'</td><td>'+tA+'</td><td>'+tS+'</td><td>'+tB+'</td><td>'+tT+'</td>'+_shootCells(TT)+'</tr>';
       return rows;
     }
     // Play log
@@ -8952,9 +8965,9 @@ function renderGames(){
       +'</div>'
       +'<div class="game-tab-panel active" id="gpanel-'+gi+'-box">'
       +'<div style="font-size:11px;font-weight:700;color:var(--white);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">'+(g.home||'')+'</div>'
-      +'<div style="overflow-x:auto;margin-bottom:16px;"><table><thead><tr><th>#</th><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>FGM</th><th>3PM</th><th>FTM</th><th>SHOOTING</th></tr></thead><tbody>'+makeRows(g.homePlayers,g.hStats,'var(--white)')+'</tbody></table></div>'
+      +'<div style="overflow-x:auto;margin-bottom:16px;"><table><thead><tr><th>#</th><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>FGM</th><th>FGA</th><th>FG%</th><th>3PM</th><th>3PA</th><th>3P%</th><th>FTM</th><th>FTA</th><th>FT%</th><th>2PM</th><th>2PA</th><th>2P%</th></tr></thead><tbody>'+makeRows(g.homePlayers,g.hStats,'var(--white)')+'</tbody></table></div>'
       +'<div style="font-size:11px;font-weight:700;color:var(--white);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">'+(g.away||'')+'</div>'
-      +'<div style="overflow-x:auto;"><table><thead><tr><th>#</th><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>FGM</th><th>3PM</th><th>FTM</th><th>SHOOTING</th></tr></thead><tbody>'+makeRows(g.awayPlayers,g.aStats,'var(--white)')+'</tbody></table></div>'
+      +'<div style="overflow-x:auto;"><table><thead><tr><th>#</th><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>FGM</th><th>FGA</th><th>FG%</th><th>3PM</th><th>3PA</th><th>3P%</th><th>FTM</th><th>FTA</th><th>FT%</th><th>2PM</th><th>2PA</th><th>2P%</th></tr></thead><tbody>'+makeRows(g.awayPlayers,g.aStats,'var(--white)')+'</tbody></table></div>'
       +'</div>'
       +'<div class="game-tab-panel" id="gpanel-'+gi+'-log" style="max-height:400px;overflow-y:auto;">'+logHtml+'</div>'
       +'<div class="game-tab-panel" id="gpanel-'+gi+'-video">'
