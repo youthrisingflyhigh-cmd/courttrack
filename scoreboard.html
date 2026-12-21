@@ -326,6 +326,7 @@ body{
 </div>
 
 <div id="game-display" class="board-wrap" style="display:none;">
+  <div id="sb-break-label" style="display:none;font-family:'Bebas Neue',sans-serif;font-size:clamp(28px,5vh,64px);letter-spacing:8px;color:#3b82f6;text-align:center;line-height:1;">HALFTIME · BACK IN</div>
   <div class="clock" id="sb-clock">20:00</div>
 
   <div class="scoreboard">
@@ -578,9 +579,23 @@ function gameClockCountdownCheck(sec){
   }
 }
 
+// Halftime / break countdown from admin: while it runs it takes the game clock's spot (blue, with a label), so players
+// can see when to come back. It is separate from the game clock and never changes it.
+var localBreak = {secs:0, running:false}, _breakZeroFired = false;
+function breakActive(){ return localBreak.running && localBreak.secs > 0; }
 function renderClockDisplay(){
   var clockEl = document.getElementById('sb-clock');
   if(!clockEl) return;
+  var lbl = document.getElementById('sb-break-label');
+  if(breakActive()){
+    if(lbl) lbl.style.display = 'block';
+    clockEl.textContent = fmtClock(localBreak.secs);
+    clockEl.className = 'clock' + (localBreak.secs <= 10 ? ' urgent' : '');
+    clockEl.style.color = localBreak.secs <= 10 ? '' : '#3b82f6';
+    return;
+  }
+  if(lbl) lbl.style.display = 'none';
+  clockEl.style.color = '';
   var secs = localClock.secs;
   clockEl.textContent = fmtClock(secs);
   clockEl.className = 'clock' + (secs <= 30 ? ' urgent' : secs <= 60 ? ' warning' : '');
@@ -605,6 +620,11 @@ function renderShotClockDisplay(){
 // can't drift or go stale — but it doesn't need a fresh network push at
 // the exact 0:00 moment to know the clock hit zero.
 function tickLocalClocks(){
+  if(breakActive()){
+    localBreak.secs--;
+    if(localBreak.secs === 0 && !_breakZeroFired){ _breakZeroFired = true; localBreak.running = false; playHorn(3); }
+    renderClockDisplay();
+  }
   if(localClock.running && localClock.secs > 0){
     localClock.secs--;
     renderClockDisplay();
@@ -624,6 +644,13 @@ function tickLocalClocks(){
   }
 }
 setInterval(tickLocalClocks, 1000);
+db.ref(ctPath('game/breakTimer')).on('value', function(snap){
+  var b = snap.val() || {};
+  localBreak.secs = Math.max(0, Number(b.seconds) || 0);
+  localBreak.running = !!b.running && localBreak.secs > 0;
+  if(localBreak.secs > 0) _breakZeroFired = false;
+  renderClockDisplay();
+});
 
 // Listen for manual horn (and stop) signals from admin.html so this screen
 // stays in sync. Firebase's .on('value') fires immediately with whatever

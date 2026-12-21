@@ -1038,7 +1038,7 @@ BYE: Ohana, AIM
         <button onclick="breakTimerStart(120)" style="padding:10px 12px;border-radius:8px;background:#1e3a5f;color:#fff;border:1px solid #3b82f6;font-size:14px;font-weight:700;cursor:pointer;min-height:44px;flex:1;">2:00</button>
       </div>
       <button onclick="breakTimerStop()" style="width:100%;padding:8px 12px;border-radius:6px;background:var(--dark3);border:1px solid #333;color:var(--muted);font-size:12px;font-weight:700;cursor:pointer;min-height:34px;">⏹ Stop</button>
-      <div style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.4;">Doesn't run the game clock, so it adds no playing time.</div>
+      <div style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.4;">Shows on the scoreboard. Doesn't run the game clock, so it adds no playing time.</div>
     </div>
 
     <!-- MANUAL HORN -->
@@ -2567,12 +2567,17 @@ function broadcastHorn(type){
 // ── HALFTIME / BREAK TIMER ──
 // A separate countdown for halftime and breaks. Using the game clock for this used to add the break to everyone's
 // playing time; this one never touches the game clock, the play-by-play or the stats. Horn sounds when it hits 0:00.
-var _breakTimer=null, _breakEnd=0;
+var _breakTimer=null, _breakEnd=0, _breakLastSent=null;
+function _breakSync(sec,running){            // shown on scoreboard.html in place of the game clock
+  if(_breakLastSent===sec+'|'+running) return; _breakLastSent=sec+'|'+running;
+  try{ if(db) fbSetQuiet(ctPath('game/breakTimer'),{seconds:sec,running:!!running}); }catch(e){}
+}
 function _breakShow(sec){
   var el=document.getElementById('break-timer-display'); if(!el) return;
   sec=Math.max(0,Math.ceil(sec));
   el.textContent=Math.floor(sec/60)+':'+(sec%60<10?'0':'')+(sec%60);
   el.style.color=_breakTimer&&sec<=10?'#ef4444':'#3b82f6';
+  _breakSync(sec,!!_breakTimer&&sec>0);
 }
 function breakTimerStart(secs){
   if(typeof timerRunning!=='undefined' && timerRunning && confirm('The game clock is still running. Stop it first so the break doesn\'t count as playing time?')){ try{ timerStop(); }catch(e){} }
