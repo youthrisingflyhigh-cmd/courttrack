@@ -3539,11 +3539,12 @@ function showTeamModal(teamName){
 
 // ── PLAYER STATS TABS ──
 // ── DEFENSE: shortlist for Defensive Player of the Season ──
-// Score = 1.0 × steals + 0.7 × blocks + 0.3 × rebounds, per game. A steal always ends the other team's possession, a block only
+// Score = 1.0 × steals + 0.7 × blocks + 0.3 × rebounds, per 20 minutes played (so bench and starters compare fairly). A steal always ends the other team's possession, a block only
 // sometimes does, and most rebounds are defensive (the app doesn't split them), so they get a small weight. A player must have
-// played at least half of their team's games. Team points allowed is shown for context; it is not part of the score.
+// played at least half of their team's games and average at least DEF_MIN_MPG minutes. Minutes come from games where playing
+// time was tracked; a player with no tracked minutes can't be rated yet. Team points allowed is shown for context; it is not part of the score.
 // The app doesn't track opponent shooting, charges or contesting shots, so this picks the finalists — people choose the winner.
-var DEF_W={stl:1.0,blk:0.7,reb:0.3}, DEF_FINALISTS=5;
+var DEF_W={stl:1.0,blk:0.7,reb:0.3}, DEF_FINALISTS=5, DEF_PER_MIN=20, DEF_MIN_MPG=10;
 function _ord(n){ var s=['th','st','nd','rd'], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
 function computeDefense(rows,entries){
   // team defense: points allowed per game, ranked (1 = fewest allowed; ties share a rank)
@@ -3558,8 +3559,11 @@ function computeDefense(rows,entries){
     var s=r.s||{}, gp=Number(s.gp)||0, k=normTeam(r.teamName), ti=teamInfo[k]||null, tgp=(ti&&ti.gp)||maxGp[k]||0, need=Math.ceil(tgp/2);
     var per=function(v){ return gp?(Number(v)||0)/gp:0; };
     var stl=per(s.stl), blk=per(s.blk), reb=per(s.reb);
-    return {row:r,name:(r.p&&r.p.name)||'',teamName:r.teamName,gp:gp,stl:stl,blk:blk,reb:reb,
-            score:DEF_W.stl*stl+DEF_W.blk*blk+DEF_W.reb*reb,teamGp:tgp,need:need,qualifies:gp>0&&tgp>0&&gp>=need,team:ti};
+    var mpg=(Number(s.minGP)>0)?(Number(s.sec)||0)/Number(s.minGP)/60:0;
+    var perGame=DEF_W.stl*stl+DEF_W.blk*blk+DEF_W.reb*reb;
+    var why=!(gp>0&&tgp>0&&gp>=need)?('Needs '+need+' games (half of '+tgp+')'):(!mpg?'No playing time tracked yet':(mpg<DEF_MIN_MPG?('Needs '+DEF_MIN_MPG+'+ minutes a game'):''));
+    return {row:r,name:(r.p&&r.p.name)||'',teamName:r.teamName,gp:gp,stl:stl,blk:blk,reb:reb,mpg:mpg,perGame:perGame,
+            score:mpg?perGame/mpg*DEF_PER_MIN:0,teamGp:tgp,need:need,why:why,qualifies:!why,team:ti};
   });
   var cmp=function(a,b){ return (b.score-a.score)||(b.stl-a.stl)||(a.name<b.name?-1:(a.name>b.name?1:0)); };
   var q=all.filter(function(x){ return x.qualifies; }).sort(cmp);
@@ -3572,33 +3576,35 @@ function renderDefense(rows){
   var res=computeDefense(rows,getSeededStandings());
   var teamCell=function(x){ return x.team?(x.team.paPg.toFixed(1)+' <span style="color:var(--muted);font-size:11px;">('+_ord(x.team.rank)+')</span>'):'—'; };
   var rowHtml=function(x,ranked){
-    var r=x.row, tip=ranked?'':(' title="Needs '+x.need+' games (half of '+x.teamGp+')"');
+    var r=x.row, tip=ranked?'':(' title="'+gdEsc(x.why)+'"');
     return '<tr'+tip+(ranked&&x.finalist?' class="def-fin"':'')+(ranked?'':' style="opacity:.55;"')+'>'
       +'<td style="text-align:left;font-weight:800;font-family:\'Barlow Condensed\',sans-serif;font-size:'+(ranked&&x.rank<=3?'18':'14')+'px;">'+(ranked?(x.rank<=3?['🥇','🥈','🥉'][x.rank-1]:x.rank):'—')+'</td>'
       +'<td style="text-align:left;"><span style="cursor:pointer;color:var(--orange);text-decoration:underline;" onclick="showPlayerModal('+JSON.stringify(r).replace(/"/g,'&quot;')+')">'+gdEsc(x.name)+'</span>'+(ranked&&x.finalist?' <span title="Finalist" style="font-size:11px;">🛡</span>':'')+'</td>'
       +'<td style="text-align:left;cursor:pointer;" data-team="'+gdEsc(x.teamName)+'" onclick="showTeamModal(this.getAttribute(\'data-team\'))"><span style="text-decoration:underline;color:var(--white);">'+gdEsc(x.teamName)+'</span></td>'
       +'<td>'+x.gp+(ranked?'':'<span style="color:var(--muted);font-size:11px;"> / '+x.need+'</span>')+'</td>'
       +'<td>'+x.stl.toFixed(1)+'</td><td>'+x.blk.toFixed(1)+'</td><td>'+x.reb.toFixed(1)+'</td>'
-      +'<td style="color:var(--orange);font-weight:800;font-size:15px;">'+x.score.toFixed(2)+'</td>'
+      +'<td>'+(x.mpg?x.mpg.toFixed(1):'—')+'</td>'
+      +'<td style="color:var(--orange);font-weight:800;font-size:15px;">'+(x.mpg?x.score.toFixed(2):'—')+'</td>'
       +'<td>'+teamCell(x)+'</td></tr>';
   };
   var note='<div style="background:var(--dark2);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:1rem;font-size:12.5px;line-height:1.55;color:var(--light);">'
     +'<div style="font-weight:800;color:var(--white);font-size:13px;margin-bottom:4px;">🛡 Defensive Player of the Season — the shortlist</div>'
-    +'<b>DEF</b> = '+DEF_W.stl.toFixed(1)+' × steals + '+DEF_W.blk.toFixed(1)+' × blocks + '+DEF_W.reb.toFixed(1)+' × rebounds, per game. '
-    +'Players must have played at least <b>half of their team\'s games</b>. The <b>top '+DEF_FINALISTS+'</b> (🛡) are the finalists. '
+    +'<b>DEF</b> = '+DEF_W.stl.toFixed(1)+' × steals + '+DEF_W.blk.toFixed(1)+' × blocks + '+DEF_W.reb.toFixed(1)+' × rebounds, <b>per '+DEF_PER_MIN+' minutes played</b>, so players who come off the bench are rated fairly. '
+    +'Players must have played at least <b>half of their team\'s games</b> and average <b>'+DEF_MIN_MPG+'+ minutes</b>. The <b>top '+DEF_FINALISTS+'</b> (🛡) are the finalists. '
     +'<span style="color:var(--muted);">Team points allowed per game is shown for context and is not part of the score. '
     +'The app can\'t see opponent shooting, charges or contesting shots, so this picks the finalists — the winner is chosen from them.</span></div>';
   var body;
-  if(!rows.length) body='<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:32px;font-style:italic;">No players found.</td></tr>';
+  if(!rows.length) body='<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:32px;font-style:italic;">No players found.</td></tr>';
   else {
     body=res.qualified.length?res.qualified.map(function(x){ return rowHtml(x,true); }).join('')
-      :'<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:28px;font-style:italic;">No one has played enough games yet (at least half of their team\'s games).</td></tr>';
-    if(res.others.length) body+='<tr><td colspan="9" style="text-align:left;color:var(--muted);font-size:11px;letter-spacing:1px;text-transform:uppercase;padding:14px 12px 6px;">Not enough games yet</td></tr>'+res.others.map(function(x){ return rowHtml(x,false); }).join('');
+      :'<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:28px;font-style:italic;">No one has played enough games yet (at least half of their team\'s games).</td></tr>';
+    if(res.others.length) body+='<tr><td colspan="10" style="text-align:left;color:var(--muted);font-size:11px;letter-spacing:1px;text-transform:uppercase;padding:14px 12px 6px;">Not enough games or minutes yet</td></tr>'+res.others.map(function(x){ return rowHtml(x,false); }).join('');
   }
   sec.innerHTML=note+'<div class="stats-card"><table id="def-table"><thead><tr>'
     +'<th style="text-align:left;">Rk</th><th style="text-align:left;">Player</th><th style="text-align:left;">Team</th><th>GP</th>'
     +'<th title="Steals per game">STL/G</th><th title="Blocks per game">BLK/G</th><th title="Rebounds per game">REB/G</th>'
-    +'<th style="color:var(--orange);" title="1.0 × STL + 0.7 × BLK + 0.3 × REB, per game">DEF</th>'
+    +'<th title="Minutes per game (games with tracked time)">MPG</th>'
+    +'<th style="color:var(--orange);" title="1.0 × STL + 0.7 × BLK + 0.3 × REB, per 20 minutes played">DEF/20</th>'
     +'<th title="The player\'s team: points allowed per game (rank among teams)">TEAM PA/G</th></tr></thead><tbody>'+body+'</tbody></table></div>';
 }
 
