@@ -1636,6 +1636,11 @@ function resolveNameForNum(t,numKey){
 // differ after it ("Mike R" and "Mike T"), those are different people and
 // stay separate rows. A game that more than one of someone's numbers
 // appeared in is counted as one game played, not several.
+// Season stats are REGULAR SEASON only: playoff games are left out of every player's totals, GP, minutes and game log
+// (their box scores still show in Game History). Same rule the standings use.
+function _isPlayoffHistGame(g){
+  return !!g && !g.isAllStar && (g.isPlayoff===true || (CT_BASE!==LEGACY_BASE && g.excludedFromStandings===true));
+}
 function getMergedPlayerRows(){
   var merged=[];
   function firstKey(name){
@@ -1724,8 +1729,20 @@ function getMergedPlayerRows(){
 
       // 1) Each logged game goes to whoever wore this number in that game.
       var logSums={}; LOGK.forEach(function(k){ logSums[k]=0; });
+      var poSums={}, poGp=0;                       // playoff games: taken out of the totals, not credited to anyone
       logs.forEach(function(ge){
         if(!ge) return;
+        var gp0=histById[ge.gameId];
+        if(_isPlayoffHistGame(gp0)){
+          poGp++;
+          var sd0=normTeam(gp0.home)===tn?'hStats':(normTeam(gp0.away)===tn?'aStats':null);
+          var gs0=(sd0&&gp0[sd0]&&gp0[sd0][numKey])||ge;
+          LOGK.forEach(function(k){ poSums[k]=(poSums[k]||0)+(Number(ge[k])||0); });
+          ['miss','miss3','ftmiss'].forEach(function(k){ poSums[k]=(poSums[k]||0)+(Number(gs0[k])||0); });
+          var trk=['hStats','aStats'].some(function(side){ var o=gp0[side]||{}; return Object.keys(o).some(function(n){ var x=o[n]||{}; return (x.miss||0)+(x.miss3||0)+(x.ftmiss||0)>0; }); });
+          if(trk){ poSums.tfgm=(poSums.tfgm||0)+(Number(ge.fgm)||0)+(Number(ge['3pm'])||0); poSums.t3pm=(poSums.t3pm||0)+(Number(ge['3pm'])||0); poSums.tftm=(poSums.tftm||0)+(Number(ge.ftm)||0); }
+          return;
+        }
         var nm=nameInGame(ge.gameId,numKey)||fallbackName;
         var row=ensureRow(nm,numKey,false);
         if(!row) return;
@@ -1747,7 +1764,7 @@ function getMergedPlayerRows(){
       var leftoverGp=Math.max(0,(s.gp||0)-logs.length);
       var leftover={}, any=leftoverGp>0;
       LOGK.concat(['miss','miss3','ftmiss','tfgm','t3pm','tftm']).forEach(function(k){
-        leftover[k]=(s[k]||0)-(logSums[k]||0);
+        leftover[k]=(s[k]||0)-(logSums[k]||0)-(poSums[k]||0);
         if(leftover[k]!==0) any=true;
       });
       if(any){
