@@ -3390,11 +3390,11 @@ function openTeamDetail(name){
   window.scrollTo(0,0);
   var team=teams.find(function(t){return t.name===name;});
   var st=standings[name]||{w:0,l:0,pf:0,pa:0};
-  var ps=playerStats[name]||{};
   var color=(team&&team.color)||'#FF5C00';
   var gp=st.w+st.l;
   var tP=0,tR=0,tA=0,tS=0,tB=0;
-  Object.keys(ps).forEach(function(k){var p=ps[k];tP+=p.pts||0;tR+=p.reb||0;tA+=p.ast||0;tS+=p.stl||0;tB+=p.blk||0;});
+  // regular-season totals, from the same player rows as the stats table (playoff games left out)
+  getMergedPlayerRows().filter(function(r){ return normTeam(r.teamName)===normTeam(name); }).forEach(function(r){ var p=r.s||{}; tP+=p.pts||0;tR+=p.reb||0;tA+=p.ast||0;tS+=p.stl||0;tB+=p.blk||0; });
   var banner='<div id="team-banner" style="background:var(--dark2);border:1px solid '+color+';border-radius:12px;padding:16px 20px;margin-bottom:1rem;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">'
     +'<div style="width:48px;height:48px;border-radius:10px;background:'+color+';display:flex;align-items:center;justify-content:center;font-family:\'Barlow Condensed\',sans-serif;font-weight:900;font-size:20px;color:#fff;flex-shrink:0;">'+teamInitials(name)+'</div>'
     +'<div style="flex:1;">'
