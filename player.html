@@ -414,7 +414,6 @@ tr:hover td{background:rgba(255,255,255,0.025);}
 .lsv-frame iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0;}
 .lsv-frame iframe.lsv-score{pointer-events:none;background:transparent;}
 .lsv-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);}
-.lsv-bar b{color:var(--white);}
 .lsv-btn{padding:5px 12px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid #333;background:var(--dark3);color:var(--light);font-family:'Barlow',sans-serif;}
 .lsv-btn:hover{border-color:var(--orange);color:var(--orange);}
 .lsv-sp{flex:1;}
@@ -3855,8 +3854,8 @@ function syncChatStream(){
 // ── SHARED LIVE STREAM (top of the Live tab) ──
 // The organizer saves the stream link in admin (Settings → Live Stream URL). Everyone's Live tab then shows that video with the
 // scoreboard laid on top (overlay.html, fed by THIS page's own game data, so it needs no database connection of its own).
-var streamCfg={url:'',delay:null,pos:'center'};
-var _lsv={url:'',embed:'',loaded:false,nativeFs:false}, LSV_DELAY_KEY='sbh_stream_delay';
+var streamCfg={url:'',delay:null};
+var _lsv={url:'',embed:'',loaded:false,nativeFs:false};
 var LSV_KEYS=['homeScore','awayScore','hi','ai','q','status','date','hHalfTeamFouls','aHalfTeamFouls','hTimeoutsUsed','aTimeoutsUsed','clock','shotClock'];
 function lsvEmbedUrl(url){
   var y=url.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
@@ -3867,10 +3866,8 @@ function lsvEmbedUrl(url){
   return /^https?:\/\//i.test(url)?url:null;
 }
 function lsvDelay(){
-  var v=NaN; try{ v=parseFloat(localStorage.getItem(LSV_DELAY_KEY)); }catch(e){}
-  if(isFinite(v)) return Math.max(0,Math.min(120,v));                         // this viewer's own adjustment wins
   var d=parseFloat(streamCfg.delay);
-  return isFinite(d)?Math.max(0,Math.min(120,d)):10;                           // otherwise what admin set, otherwise 10 s
+  return isFinite(d)?Math.max(0,Math.min(120,d)):10;                           // set in admin (Settings → Live Stream), 10 s if never set
 }
 function lsvPost(msg){
   var s=document.getElementById('lsv-score'); if(!s||!s.contentWindow||!_lsv.loaded) return;
@@ -3888,20 +3885,14 @@ window.addEventListener('message',function(e){
   _lsv.loaded=true;
   lsvPost({sbo:1,type:'delay',seconds:0}); pushScoreOverlay(); lsvPost({sbo:1,type:'delay',seconds:lsvDelay()});   // show the current game at once, then hold later updates back
 });
-function lsvShowDelay(){ var n=document.getElementById('lsv-delay-n'); if(n) n.textContent=lsvDelay(); }
-function lsvNudge(d){
-  var v=Math.max(0,Math.min(120,lsvDelay()+d));
-  try{ localStorage.setItem(LSV_DELAY_KEY,String(v)); }catch(e){}
-  lsvShowDelay(); lsvPost({sbo:1,type:'delay',seconds:v});
-}
 // The video and the score are only loaded while the Live tab is open (so nothing keeps playing in the background).
 function lsvVisibility(){
   var v=document.getElementById('lsv-video'), s=document.getElementById('lsv-score'); if(!v||!s) return;
   if(currentTab==='live'){
     if(v.getAttribute('data-on')!=='1'){ v.src=_lsv.embed; v.setAttribute('data-on','1'); }
-    if(s.getAttribute('data-on')!=='1'){ _lsv.loaded=false; _lsv.pos=streamCfg.pos;
-      /* bottom-left: a slimmer bar that leaves the right side free; centred: the full bar, a touch bigger on phones where it has to shrink to fit */
-      s.src='overlay.html?feed=parent&bug=0&lift=70'+(streamCfg.pos==='center'?'&scale=1.4':'&align=left&narrow=1'); s.setAttribute('data-on','1'); }
+    if(s.getAttribute('data-on')!=='1'){ _lsv.loaded=false;
+      /* the compact bar, centred and scaled up a little: about 80% of the picture width */
+      s.src='overlay.html?feed=parent&bug=0&lift=70&narrow=1&scale=1.25'; s.setAttribute('data-on','1'); }
   } else {
     if(v.getAttribute('data-on')==='1'){ v.src='about:blank'; v.removeAttribute('data-on'); }
     if(s.getAttribute('data-on')==='1'){ s.src='about:blank'; s.removeAttribute('data-on'); _lsv.loaded=false; }
@@ -3919,13 +3910,10 @@ function applyStream(){
       +'<iframe id="lsv-video" title="Live stream" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>'
       +'<iframe id="lsv-score" class="lsv-score" title="Live score" tabindex="-1" aria-hidden="true" allowtransparency="true"></iframe>'
       +'</div><button class="lsv-btn lsv-x" onclick="lsvToggleFull()">✕ Close</button></div>'
-      +'<div class="lsv-bar"><span>Score delay <b id="lsv-delay-n"></b> s</span><button class="lsv-btn" onclick="lsvNudge(-1)" aria-label="Less delay">−</button><button class="lsv-btn" onclick="lsvNudge(1)" aria-label="More delay">+</button>'
-      +'<span class="lsv-sp"></span><button class="lsv-btn" onclick="lsvToggleFull()">⛶ Full screen</button></div>'
-      +'<div class="lsv-note">The video runs a little behind the real game. If the score gets ahead of (or behind) what you see, adjust the delay. The video starts muted — tap it to turn the sound on.</div></div>';
+      +'<div class="lsv-bar"><span class="lsv-sp"></span><button class="lsv-btn" onclick="lsvToggleFull()">⛶ Full screen</button></div>'
+      +'<div class="lsv-note">The video runs a little behind the real game and starts muted — tap it to turn the sound on.</div></div>';
   }
-  lsvShowDelay(); lsvPost({sbo:1,type:'delay',seconds:lsvDelay()});
-  var sc=document.getElementById('lsv-score');
-  if(sc && _lsv.pos && _lsv.pos!==streamCfg.pos) sc.removeAttribute('data-on');      // the position changed in admin: reload the overlay in its new place
+  lsvPost({sbo:1,type:'delay',seconds:lsvDelay()});
   lsvVisibility();
 }
 function lsvToggleFull(){
@@ -3946,7 +3934,7 @@ document.addEventListener('fullscreenchange',lsvFsChange); document.addEventList
 document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ var w=document.getElementById('lsv-wrap'); if(w&&w.classList.contains('full')) lsvToggleFull(); } });
 db.ref(ctPath('settings')).on('value',function(s){
   var v=s.val()||{};
-  streamCfg={url:(v.streamURL||'').trim(),delay:v.streamDelay,pos:(v.streamPos==='left'?'left':'center')};      // default: bottom-left, so it never sits on top of a camera's own overlay in the bottom-right
+  streamCfg={url:(v.streamURL||'').trim(),delay:v.streamDelay};
   applyStream();
   syncChatStream();
 });
