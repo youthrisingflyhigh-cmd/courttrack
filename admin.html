@@ -1410,11 +1410,7 @@ BYE: Ohana, AIM
         <label for="stream-delay-admin" style="font-size:13px;color:var(--muted);">Score delay (seconds)</label>
         <input type="number" id="stream-delay-admin" min="0" max="120" step="1" value="10" style="width:90px;"/>
       </div>
-      <div class="input-row" style="margin-top:10px;align-items:center;">
-        <label for="stream-pos-admin" style="font-size:13px;color:var(--muted);">Score bar position</label>
-        <select id="stream-pos-admin" style="min-width:230px;"><option value="center">Bottom centre (bigger, easier to read)</option><option value="left">Bottom left (keeps the right side free)</option></select>
-      </div>
-      <p style="font-size:12px;color:var(--muted);margin-top:6px;">YouTube’s video runs a few seconds behind the real game, so the score on top of it is held back by this many seconds to match. Do a test stream and adjust — viewers can also nudge it themselves. Bottom left leaves the right side clear for a camera app’s own overlay (BallerCam puts its score there). Press Save after changing the delay or the position.</p>
+      <p style="font-size:12px;color:var(--muted);margin-top:6px;">YouTube’s video runs a few seconds behind the real game, so the score on top of it is held back by this many seconds to match. Do a test stream and adjust. Press Save after changing the delay.</p>
       <div id="stream-url-current" style="margin-top:10px;font-size:13px;color:var(--muted);"></div>
     </div>
   </div>
@@ -10078,7 +10074,6 @@ function saveStreamURL(){
   var d=parseFloat((document.getElementById('stream-delay-admin')||{}).value);
   appSettings.streamURL=url;
   appSettings.streamDelay=isFinite(d)?Math.max(0,Math.min(120,Math.round(d))):null;
-  var psel=document.getElementById('stream-pos-admin'); appSettings.streamPos=(psel&&psel.value==='left')?'left':'center';
   saveSettings();
   renderStreamAdmin();
 }
@@ -10097,10 +10092,9 @@ function renderStreamAdmin(){
   if(!el) return;
   var inp=document.getElementById('stream-url-admin'), dl=document.getElementById('stream-delay-admin');
   if(dl) dl.value=(appSettings.streamDelay!=null?appSettings.streamDelay:10);
-  var ps=document.getElementById('stream-pos-admin'); if(ps) ps.value=(appSettings.streamPos==='left'?'left':'center');
   if(appSettings.streamURL){
     if(inp) inp.value=appSettings.streamURL;
-    el.innerHTML='<span style="color:var(--green);font-weight:700;">✓ Active:</span> <span style="color:var(--white);">'+appSettings.streamURL+'</span> <span style="color:var(--muted);">· score delay '+(appSettings.streamDelay!=null?appSettings.streamDelay:10)+' s · bar at '+(appSettings.streamPos==='center'?'bottom centre':'bottom left')+'</span>';
+    el.innerHTML='<span style="color:var(--green);font-weight:700;">✓ Active:</span> <span style="color:var(--white);">'+appSettings.streamURL+'</span> <span style="color:var(--muted);">· score delay '+(appSettings.streamDelay!=null?appSettings.streamDelay:10)+' s</span>';
   } else {
     el.innerHTML='<span style="font-style:italic;">No stream URL set.</span>';
   }
