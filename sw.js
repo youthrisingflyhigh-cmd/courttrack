@@ -75,7 +75,7 @@ self.addEventListener('fetch', function(e) {
         if (e.request.url.includes('admin.html')) {
           return new Response(
             '<html><body style="background:#0d0d0d;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;">' +
-            '<div><div style="font-size:32px;font-weight:900;margin-bottom:12px;">COURT<span style="color:#FF5C00">TRACK</span></div>' +
+            '<div><div style="font-size:32px;font-weight:900;margin-bottom:12px;">SB <span style="color:#FF5C00">APP</span></div>' +
             '<p style="color:#888;">Loading from cache failed.<br>Please reload when connected.</p></div></body></html>',
             { headers: { 'Content-Type': 'text/html' } }
           );
