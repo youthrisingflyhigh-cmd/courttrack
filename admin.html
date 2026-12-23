@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>SB App Admin</title>
+<title>SquadBox Admin</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -367,7 +367,7 @@ nav{background:rgba(10,10,10,0.96);border-bottom:1px solid rgba(201,168,76,0.25)
 </head>
 <body ontouchstart="">
 <nav>
-  <div class="nav-logo">SB <span>APP</span><small>SquadBox · Powered by YRFH</small></div>
+  <div class="nav-logo">SQUAD<span>BOX</span><small>SB App · Powered by YRFH</small></div>
   <div class="nav-tabs nav-tabs-desktop">
     <button class="nav-tab active" onclick="showPage('setup')">Setup</button>
     <button class="nav-tab" onclick="showPage('schedule')">Schedule</button>
@@ -736,8 +736,8 @@ BYE: Ohana, AIM
 </div>
 
 <div id="loading-overlay" style="position:fixed;top:0;left:0;right:0;bottom:0;background:#0a0a0a;z-index:999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;">
-  <div style="font-family:'Bebas Neue','Barlow Condensed',sans-serif;font-size:48px;letter-spacing:1px;color:#fff;">SB <span style="color:#C9A84C;">APP</span></div>
-  <div style="font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#aaa;">SquadBox</div>
+  <div style="font-family:'Bebas Neue','Barlow Condensed',sans-serif;font-size:48px;letter-spacing:1px;color:#fff;">SQUAD<span style="color:#C9A84C;">BOX</span></div>
+  <div style="font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#aaa;">SB App</div>
   <div style="font-size:13px;color:#888;">Connecting to database…</div>
 </div>
 
@@ -2859,7 +2859,7 @@ function downloadDivisionBackup(){
     var blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
     var a=document.createElement('a');
     a.href=URL.createObjectURL(blob);
-    a.download='sb-app-backup-'+slugify(CT_ACTIVE_LABEL)+'-'+new Date().toISOString().slice(0,10)+'.json';
+    a.download='squadbox-backup-'+slugify(CT_ACTIVE_LABEL)+'-'+new Date().toISOString().slice(0,10)+'.json';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
   });
@@ -9220,7 +9220,7 @@ function exportData(){
   }
 
   // Sheet 1: Standings
-  var standRows=[['STANDINGS — SB App Export '+date],[]];
+  var standRows=[['STANDINGS — SquadBox Export '+date],[]];
   standRows.push(['Rank','Team','W','L','PCT','GP','PF','PA','+/-','PPG','PAPG']);
   var entries=Object.keys(standings).map(function(name){
     var s=standings[name]||{}; var gp=(s.w||0)+(s.l||0), diff=(s.pf||0)-(s.pa||0);
@@ -9233,7 +9233,7 @@ function exportData(){
   });
 
   // Sheet 2: Player Season Stats
-  var playerRows=[['PLAYER SEASON STATS — SB App Export '+date],[]];
+  var playerRows=[['PLAYER SEASON STATS — SquadBox Export '+date],[]];
   playerRows.push(['Player','Team','GP','PTS','REB','AST','STL','BLK','TO','FGM','3PM','FTM','PPG','RPG','APG']);
   teams.forEach(function(t){
     var ps=playerStats[t.name]||{};
@@ -9251,7 +9251,7 @@ function exportData(){
   });
 
   // Sheet 3: Game History
-  var gameRows=[['GAME HISTORY — SB App Export '+date],[]];
+  var gameRows=[['GAME HISTORY — SquadBox Export '+date],[]];
   gameRows.push(['Date','Home Team','Away Team','Home Score','Away Score','Winner']);
   hist.forEach(function(g){
     if(!g)return;
@@ -9263,7 +9263,7 @@ function exportData(){
   });
 
   // Sheet 4: Game Box Scores
-  var boxRows=[['GAME BOX SCORES — SB App Export '+date],[]];
+  var boxRows=[['GAME BOX SCORES — SquadBox Export '+date],[]];
   boxRows.push(['Game','Date','Team','Player','PTS','REB','AST','STL','BLK','TO','FGM','3PM','FTM']);
   hist.forEach(function(g,gi){
     if(!g)return;
@@ -9284,7 +9284,7 @@ function exportData(){
   });
 
   // Sheet 5: Play-by-Play
-  var logRows=[['PLAY-BY-PLAY LOG — SB App Export '+date],[]];
+  var logRows=[['PLAY-BY-PLAY LOG — SquadBox Export '+date],[]];
   logRows.push(['Game','Date','Half','Team','Player','Action','Points','Score']);
   hist.forEach(function(g){
     if(!g)return;
@@ -9310,7 +9310,7 @@ function exportData(){
   var url=URL.createObjectURL(blob);
   var a=document.createElement('a');
   a.href=url;
-  a.download='SB_App_Export_'+date+'.csv';
+  a.download='SquadBox_Export_'+date+'.csv';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
