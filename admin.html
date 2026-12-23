@@ -4642,6 +4642,17 @@ function runBulkImport(){
   var text=document.getElementById('bulk-import-text').value;
   var parsed=parseBulkImportText(text);
   if(!parsed.length){ alert('Nothing parsed — check the format (each team needs a "TEAM: Name" line).'); return; }
+  // Read this division's saved teams fresh before merging, so an import can never
+  // replace teams that the page had not finished loading (this once wiped a division).
+  db.ref(ctPath('teams')).once('value').then(function(snap){
+    var live=snap.val();
+    live=Array.isArray(live)?live.filter(Boolean):(live?Object.keys(live).map(function(k){return live[k];}).filter(Boolean):[]);
+    live.forEach(function(t){ if(!Array.isArray(t.players)) t.players=t.players?Object.keys(t.players).map(function(k){return t.players[k];}):[]; });
+    teams=live;
+    _runBulkImportMerge(parsed);
+  }).catch(function(e){ alert('Could not read this division\'s teams, so nothing was imported. Check the connection and try again.'); console.error(e); });
+}
+function _runBulkImportMerge(parsed){
   var createdCount=0, mergedCount=0;
   parsed.forEach(function(t,i){
     // If a team with this name already exists (e.g. an empty placeholder
