@@ -1,5 +1,5 @@
 {
-  "name": "SquadBox",
+  "name": "SquadBox: League Stats",
   "short_name": "SquadBox",
   "description": "Southbay Hoops scores, stats, standings and schedules.",
   "start_url": "player.html?source=app",
