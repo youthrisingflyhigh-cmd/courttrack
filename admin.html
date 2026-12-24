@@ -2751,6 +2751,7 @@ function setGameClockCustom(){
 
 </script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script>
 // ── Firebase init ──
 var db;
@@ -2769,6 +2770,60 @@ try {
   // already initialized (e.g. hot reload)
   db = firebase.database();
 }
+
+// ── Admin sign-in (email + password) ──
+// Only accounts listed under /admins/{uid} = true can change data (enforced by the
+// database rules). This screen covers the admin page until an admin signs in.
+(function(){
+  var auth=firebase.auth();
+  var box=document.createElement('div');
+  box.id='admin-login';
+  box.style.cssText='position:fixed;inset:0;z-index:100000;background:#0d0d0d;display:flex;align-items:center;justify-content:center;padding:20px;font-family:Barlow,system-ui,sans-serif;';
+  box.innerHTML='<div style="width:100%;max-width:360px;background:#181818;border:1px solid #333;border-radius:14px;padding:26px;">'
+    +'<div style="font-size:26px;font-weight:900;color:#fff;letter-spacing:.5px;">Squad<span style="color:#FF5C00;">Box</span> Admin</div>'
+    +'<div style="color:#999;font-size:13px;margin:4px 0 18px;">Powered by SB Hoops · admins only</div>'
+    +'<input id="al-email" type="email" autocomplete="username" placeholder="Email" style="width:100%;box-sizing:border-box;padding:11px;margin-bottom:10px;background:#0d0d0d;border:1px solid #444;border-radius:8px;color:#fff;font-size:15px;">'
+    +'<input id="al-pass" type="password" autocomplete="current-password" placeholder="Password" style="width:100%;box-sizing:border-box;padding:11px;margin-bottom:12px;background:#0d0d0d;border:1px solid #444;border-radius:8px;color:#fff;font-size:15px;">'
+    +'<button id="al-go" style="width:100%;padding:12px;background:#FF5C00;color:#000;border:none;border-radius:8px;font-weight:800;font-size:15px;cursor:pointer;">Sign in</button>'
+    +'<div id="al-msg" style="color:#fca5a5;font-size:13px;min-height:18px;margin-top:10px;"></div>'
+    +'<a href="#" id="al-reset" style="color:#999;font-size:12px;">Forgot password?</a>'
+    +'</div>';
+  function mount(){ if(!document.getElementById('admin-login')) document.body.appendChild(box); }
+  function msg(t){ var m=document.getElementById('al-msg'); if(m) m.textContent=t||''; }
+  var out=document.createElement('button');
+  out.textContent='Sign out'; out.id='admin-signout';
+  out.style.cssText='position:fixed;right:10px;bottom:10px;z-index:99999;padding:6px 12px;background:#222;color:#bbb;border:1px solid #444;border-radius:6px;font-size:12px;cursor:pointer;display:none;';
+  out.onclick=function(){ auth.signOut(); };
+  function show(){ if(document.body){ mount(); } else { document.addEventListener('DOMContentLoaded',mount); } out.style.display='none'; }
+  function hide(){ var b=document.getElementById('admin-login'); if(b) b.remove(); if(!out.parentNode) document.body.appendChild(out); out.style.display='block'; }
+  var freshLogin=false;
+  box.addEventListener('click',function(e){
+    if(e.target.id==='al-go'){
+      var em=(document.getElementById('al-email').value||'').trim(), pw=document.getElementById('al-pass').value||'';
+      if(!em||!pw){ msg('Enter your email and password.'); return; }
+      msg('Signing in…'); freshLogin=true;
+      auth.signInWithEmailAndPassword(em,pw).catch(function(err){ freshLogin=false; msg(err&&err.code==='auth/too-many-requests'?'Too many tries. Wait a minute and try again.':'Wrong email or password.'); });
+    } else if(e.target.id==='al-reset'){
+      e.preventDefault();
+      var em2=(document.getElementById('al-email').value||'').trim();
+      if(!em2){ msg('Type your email above first, then tap Forgot password.'); return; }
+      auth.sendPasswordResetEmail(em2).then(function(){ msg('Reset link sent to '+em2+'.'); }).catch(function(){ msg('Could not send a reset link to that email.'); });
+    }
+  });
+  box.addEventListener('keydown',function(e){ if(e.key==='Enter'){ var g=document.getElementById('al-go'); if(g) g.click(); } });
+  show();
+  auth.onAuthStateChanged(function(user){
+    if(!user){ show(); return; }
+    db.ref('admins/'+user.uid).once('value').then(function(s){
+      if(s.val()===true){
+        if(freshLogin){ location.reload(); return; }   // reload so every listener starts with admin access
+        hide();
+      } else {
+        msg('This account is not a SquadBox admin.'); auth.signOut();
+      }
+    }).catch(function(){ msg('This account is not a SquadBox admin.'); auth.signOut(); });
+  });
+})();
 
 // ── Season / Division context ──
 // CT_BASE is the root path for ALL match data (teams, game, standings,
