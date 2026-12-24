@@ -2,6 +2,9 @@
 <!-- VERSION: 2.1 - MVP Carousel Navigation Fix -->
 <html lang="en">
 <head>
+<!-- Google Analytics (Southbay Hoops + SquadBox) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-GP6CXP3S3R"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","G-GP6CXP3S3R");</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SquadBox — Player View</title>
@@ -4103,6 +4106,7 @@ function loadBoxScore(){
 // ── MY STATS (Player Lookup) ──
 
 function showTab(t){
+  try{ if(window.gtag) gtag('event','page_view',{page_title:'SquadBox · '+t,page_location:location.origin+location.pathname+'#'+t}); }catch(e){}
   currentTab=t;
   document.querySelectorAll('.page').forEach(function(el){el.classList.remove('active');});
   document.querySelectorAll('.nav-tab').forEach(function(el){el.classList.remove('active');});
