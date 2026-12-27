@@ -2562,7 +2562,9 @@ var HORN_SRC = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU5LjI3L
 // Push a signal to Firebase so scoreboard.html (or any other open display)
 // plays (or stops) the horn too, in sync with this admin device.
 function broadcastHorn(type){
-  fbSetQuiet(ctPath('game/hornSignal'),{ts:Date.now(), type:type||'manual'});
+  var sig={ts:Date.now(), type:type||'manual'};
+  linkSend({t:'horn',horn:sig});
+  fbSetQuiet(ctPath('game/hornSignal'),sig);
 }
 // ── HALFTIME / BREAK TIMER ──
 // A separate countdown for halftime and breaks. Using the game clock for this used to add the break to everyone's
@@ -3557,12 +3559,84 @@ var _savingLive=false;
 // copy of the whole game, which wipes out any change made a moment earlier that is not saved yet (pressing "second half" changes the half,
 // then writes the clock, and the clock write used to undo the new half before it was ever saved). Those writes only touch their own small
 // piece of the game, so the echo of them is ignored, exactly like the echo of a save.
+// ── DIRECT LINK TO THE SCOREBOARD ──
+// Besides saving to the database, the device keeping score sends the score and clocks straight to scoreboard.html over the shared
+// WiFi/hotspot (WebRTC). Once linked, the TV keeps working even if the internet drops. The two pages find each other through
+// {division}/link in the database: the scoreboard leaves an offer there, this page answers it. The scoreboard device must be signed in
+// as an admin to leave an offer; if anything here fails, the scoreboard simply keeps using the database as before.
+var LINK_KEYS=['homeScore','awayScore','hi','ai','q','status','date','hHalfTeamFouls','aHalfTeamFouls','hTimeoutsUsed','aTimeoutsUsed'];
+var _linkChans=[], _linkAnswered={}, _linkQueued=false, _linkWasUp=false;
+function linkSend(msg){
+  if(!_linkChans.length) return;
+  if(!isActiveSession){ _linkChans.slice().forEach(function(c){ c.close(); }); return; }      // not in control any more
+  msg.sid=SESSION_ID; var s=JSON.stringify(msg);
+  _linkChans.forEach(function(c){ if(c.readyState==='open'){ try{ c.send(s); }catch(e){} } });
+}
+function linkSendState(){
+  var g=null, tm={};
+  if(game){
+    g={}; LINK_KEYS.forEach(function(k){ g[k]=game[k]===undefined?null:game[k]; });
+    g.clock={seconds:timerSeconds,running:timerRunning};
+    g.shotClock={seconds:shotClockSeconds,running:shotClockRunning,off:shotClockOff};
+    [game.hi,game.ai].forEach(function(i){ if(teams[i]) tm[i]={name:teams[i].name,color:teams[i].color||''}; });
+  }
+  var b=(_breakLastSent||'0|false').split('|'), cur=threePointContest.currentId?tpcGetCurrent():null;
+  linkSend({t:'state',game:g,teams:tm,brk:{seconds:Number(b[0])||0,running:b[1]==='true'},
+    tpc:cur?{currentId:cur.id,timerSeconds:threePointContest.timerSeconds,participants:[{id:cur.id,name:cur.name,teamName:cur.teamName||'',score:cur.score||0}]}:null});
+}
+function linkChanged(){                       // something on the scoreboard may have changed: send once, right after the current tap is done
+  if(_linkQueued || !_linkChans.length) return;
+  _linkQueued=true; setTimeout(function(){ _linkQueued=false; linkSendState(); },0);
+}
+setInterval(linkSendState,1000);              // also the "still here" signal the scoreboard relies on
+function linkBadge(){
+  var b=document.getElementById('link-badge'), up=_linkChans.length>0;
+  if(up) _linkWasUp=true;
+  if(!_linkWasUp) return;
+  if(!b){ b=document.createElement('div'); b.id='link-badge'; b.style.cssText='position:fixed;left:10px;bottom:10px;z-index:900;padding:6px 10px;border-radius:6px;background:#222;border:1px solid #444;font-size:12px;font-weight:700;pointer-events:none;'; document.body.appendChild(b); }
+  b.textContent=up?'⚡ Scoreboard: direct link':'☁ Scoreboard: using internet';
+  b.style.color=up?'#86efac':'#fbbf24';
+}
+function linkAnswer(id,node){
+  var pc=new RTCPeerConnection();
+  pc.ondatachannel=function(e){
+    var c=e.channel;
+    c.onopen=function(){ _linkChans.push(c); linkBadge(); linkSendState(); };
+    c.onclose=function(){ _linkChans=_linkChans.filter(function(x){ return x!==c; }); linkBadge(); pc.close(); };
+  };
+  pc.onconnectionstatechange=function(){ if(pc.connectionState==='failed') pc.close(); };
+  pc.setRemoteDescription({type:'offer',sdp:node.offer})
+    .then(function(){ return pc.createAnswer(); })
+    .then(function(a){ return pc.setLocalDescription(a); })
+    .then(function(){ return linkGathered(pc); })
+    .then(function(){ return db.ref(ctPath('link/'+id+'/answer')).set(pc.localDescription.sdp); })
+    .catch(function(e){ console.log('Direct link skipped:',e&&e.message); pc.close(); });
+}
+function linkGathered(pc){                    // wait until the device has listed its own addresses (2.5 s at most)
+  return new Promise(function(done){
+    if(pc.iceGatheringState==='complete') return done();
+    pc.addEventListener('icegatheringstatechange',function(){ if(pc.iceGatheringState==='complete') done(); });
+    setTimeout(done,2500);
+  });
+}
+if(db && window.RTCPeerConnection) db.ref(ctPath('link')).on('value',function(s){
+  var all=s.val()||{};
+  if(!isActiveSession || !_dataFullyLoaded) return;
+  Object.keys(all).forEach(function(id){
+    var n=all[id];
+    if(!n || !n.offer || n.answer || _linkAnswered[n.offer] || Math.abs(srvNow()-(n.t||0))>15000) return;
+    _linkAnswered[n.offer]=true; linkAnswer(id,n);
+  });
+});
+
 function fbSetQuiet(path,val){
+  linkChanged();
   if(!db || !isActiveSession) return;                // a tab that is not in control must not write a stale clock either
   var prev=_savingLive; _savingLive=true;
   try{ db.ref(path).set(val); } finally { _savingLive=prev; }
 }
 function saveLiveGame(){
+  linkChanged();
   if(!game || !isActiveSession) return;       // (a stale second tab must not write a stale score either)
   var g=game;                                  // (the listener may swap the global `game` while we write)
   _savingLive=true;

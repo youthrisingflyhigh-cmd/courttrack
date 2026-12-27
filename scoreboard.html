@@ -14,6 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;700;900&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 /* --H = the height the scoreboard has to work with (the screen minus the header and the bottom bar). Sizes below never let the board be taller than that. */
@@ -278,6 +279,7 @@ body{
 </style>
 </head>
 <body>
+<div id="link-badge" style="display:none;position:fixed;right:14px;top:10px;color:#86efac;font:800 12px/1 sans-serif;letter-spacing:1px;padding:8px 10px;z-index:99999;opacity:.8;pointer-events:none;">⚡ DIRECT LINK</div>
 <div id="conn-badge" style="display:none;position:fixed;right:14px;top:10px;background:#991b1b;color:#fff;font:800 14px/1 sans-serif;letter-spacing:1px;padding:8px 14px;border-radius:8px;z-index:100000;box-shadow:0 2px 10px rgba(0,0,0,.5);">● RECONNECTING… (score may be out of date)</div>
 
 <!-- Tap to enable sound — browsers block audio until a real tap/click,
@@ -408,10 +410,11 @@ firebase.initializeApp({
 });
 var db = firebase.database();
 // If this screen loses its connection the numbers on it stop being live. Show a small badge after 3 s so it is obvious, and hide it when back.
-var _connTimer=null;
+var _connTimer=null, _online=true;
 db.ref('.info/connected').on('value', function(s){
   clearTimeout(_connTimer); var b=document.getElementById('conn-badge'); if(!b) return;
-  if(s.val()){ b.style.display='none'; } else { _connTimer=setTimeout(function(){ b.style.display='block'; },3000); }
+  if(s.val()){ b.style.display='none'; } else { _connTimer=setTimeout(function(){ if(!linkUp()) b.style.display='block'; },3000); }
+  _online=!!s.val();
 });
 
 // ── Season / Division context ──
@@ -545,6 +548,15 @@ function stopHorn(){
   if(hornEl){ try{ hornEl.pause(); hornEl.currentTime = 0; }catch(e){} }
 }
 
+// ── WHERE THE DATA COMES FROM ──
+// Everything about the live game arrives through the database (fromDb) or, when linked, straight from the scoring device (applyLink).
+var _link={last:0,sid:null,tpc:undefined}, _activeSid=null, _dbLater={}, _dbApply={};
+function linkUp(){ return Date.now()-_link.last<3000 && (!_activeSid || _activeSid===_link.sid); }
+function fromDb(path,apply){
+  _dbApply[path]=apply;
+  db.ref(ctPath(path)).on('value',function(s){ if(linkUp()) _dbLater[path]=s.val(); else apply(s.val()); });
+}
+
 // ── LOCAL PREDICTIVE CLOCK ──
 // Firebase updates land here roughly once a second, but the network round
 // trip (admin device -> Firebase servers -> this screen) can lag on gym
@@ -665,13 +677,14 @@ function tickLocalClocks(){
   }
 }
 setInterval(tickLocalClocks, 1000);
-db.ref(ctPath('game/breakTimer')).on('value', function(snap){
-  var b = snap.val() || {};
+fromDb('game/breakTimer', applyBreak);
+function applyBreak(b){
+  b = b || {};
   localBreak.secs = Math.max(0, Number(b.seconds) || 0);
   localBreak.running = !!b.running && localBreak.secs > 0;
   if(localBreak.secs > 0) _breakZeroFired = false;
   renderClockDisplay();
-});
+}
 
 // Listen for manual horn (and stop) signals from admin.html so this screen
 // stays in sync. Firebase's .on('value') fires immediately with whatever
@@ -680,12 +693,16 @@ db.ref(ctPath('game/breakTimer')).on('value', function(snap){
 var _hornSignalReady=false;
 db.ref(ctPath('game/hornSignal')).on('value', function(s){
   if(!_hornSignalReady){ _hornSignalReady=true; return; }
-  var v=s.val();
-  if(!v || !v.ts) return;
+  applyHorn(s.val());
+});
+var _hornTs=0;
+function applyHorn(v){
+  if(!v || !v.ts || v.ts===_hornTs) return;          // the same horn arrives twice: directly and through the database
+  _hornTs=v.ts;
   if(v.type==='stop'){ stopHorn(); }
   else if(v.type==='sub'){ playHorn(1); }
   else { playHorn(); }
-});
+}
 
 function fmtClock(seconds){
   var m = Math.floor(seconds/60);
@@ -801,13 +818,14 @@ function _queueGameRender(){
   setTimeout(function(){ _gQueued=false; renderGame(_G); },0);   // fields that change together in one save are drawn once
 }
 _GAME_KEYS.forEach(function(k){
-  db.ref(ctPath('game/'+k)).on('value', function(snap){
-    _G[k]=snap.val();
-    syncClocks(k,_G[k]);
-    if(!_gSeen[k]){ _gSeen[k]=true; _gSeenCount++; }
-    _queueGameRender();
-  });
+  fromDb('game/'+k, function(v){ applyGameKey(k,v); });
 });
+function applyGameKey(k,v){
+  _G[k]=v;
+  syncClocks(k,v);
+  if(!_gSeen[k]){ _gSeen[k]=true; _gSeenCount++; }
+  _queueGameRender();
+}
 
 // 3-Point Contest — takes over the whole screen while a shooter is
 // active, since it's its own event rather than part of the regular game
@@ -815,8 +833,8 @@ _GAME_KEYS.forEach(function(k){
 // correct (using the cached game state above) once the contest isn't
 // actively running, since the game listener itself won't necessarily
 // refire on its own at that moment.
-db.ref(ctPath('threePointContest')).on('value', function(s){
-  var tpc = s.val();
+fromDb('threePointContest', applyTpc);
+function applyTpc(tpc){
   var participants = tpc && tpc.participants ? (Array.isArray(tpc.participants) ? tpc.participants : Object.values(tpc.participants)) : [];
   var current = (tpc && tpc.currentId) ? participants.find(function(p){ return p && p.id === tpc.currentId; }) : null;
 
@@ -840,16 +858,63 @@ db.ref(ctPath('threePointContest')).on('value', function(s){
       document.getElementById('game-display').style.display = 'flex';
     }
   }
-});
+}
 
 // Fast score listener — updates instantly without waiting for full game sync
-db.ref(ctPath('game/liveScore')).on('value', function(s){
-  var score = s.val();
+fromDb('game/liveScore', function(score){
   if(!score) return;
   _G.homeScore=score.home||0; _G.awayScore=score.away||0;      // newest score: a redraw before the full game arrives must not bring the old one back
   document.getElementById('sb-home-score').textContent = score.home || 0;
   document.getElementById('sb-away-score').textContent = score.away || 0;
 });
+
+// ── DIRECT LINK FROM THE SCORING DEVICE ──
+// admin.html sends the score and clocks straight here over the shared WiFi/hotspot, so this screen keeps working if the internet drops
+// (see the same heading in admin.html). While the link is alive it is the only source; database updates are kept aside. If it goes quiet
+// for 3 s, whatever the database sent meanwhile is shown and it takes over again. This device must be signed in once at admin.html.
+function applyLink(m){
+  _link.last=Date.now(); _link.sid=m.sid;
+  if(!linkUp()) return;                                          // another device has taken over the game: its data comes from the database
+  if(m.t==='horn'){ applyHorn(m.horn); return; }
+  _dbLater={};                                                   // this is newer than anything the database sent before it
+  var g=m.game||{};
+  Object.keys(m.teams||{}).forEach(function(i){ teams[i]=Object.assign({},teams[i],m.teams[i]); });
+  _GAME_KEYS.forEach(function(k){ applyGameKey(k, g[k]===undefined?null:g[k]); });
+  applyBreak(m.brk);
+  var t=JSON.stringify(m.tpc); if(t!==_link.tpc){ _link.tpc=t; applyTpc(m.tpc); }
+}
+var _linkShown=false;
+setInterval(function(){
+  var up=linkUp();
+  if(up===_linkShown) return;
+  _linkShown=up;
+  document.getElementById('link-badge').style.display=up?'block':'none';
+  document.getElementById('conn-badge').style.display=(!up && !_online)?'block':'none';
+  if(!up){ _link.tpc=undefined; var l=_dbLater; _dbLater={}; Object.keys(l).forEach(function(p){ _dbApply[p](l[p]); }); }
+},500);
+var _linkId='sb_'+Math.random().toString(36).slice(2), _linkPc=null, _linkUser=null;
+function linkTry(){
+  if(!_linkUser || !window.RTCPeerConnection || _linkPc || linkUp()) return;
+  var pc=_linkPc=new RTCPeerConnection(), ref=db.ref(ctPath('link/'+_linkId)), ch=pc.createDataChannel('score'), over=false;
+  function end(){ if(over) return; over=true; _link.last=0; clearTimeout(giveUp); ref.off(); ref.remove().catch(function(){}); pc.close(); if(_linkPc===pc) _linkPc=null; }
+  var giveUp=setTimeout(end,12000);
+  ch.onopen=function(){ clearTimeout(giveUp); ref.off(); ref.remove().catch(function(){}); };
+  ch.onmessage=function(e){ try{ applyLink(JSON.parse(e.data)); }catch(err){ console.error('Direct link message:',err); } };
+  ch.onclose=end;
+  pc.onconnectionstatechange=function(){ if(pc.connectionState==='failed') end(); };
+  pc.createOffer().then(function(o){ return pc.setLocalDescription(o); }).then(function(){
+    return new Promise(function(done){                           // wait until this device has listed its own addresses (2.5 s at most)
+      if(pc.iceGatheringState==='complete') return done();
+      pc.addEventListener('icegatheringstatechange',function(){ if(pc.iceGatheringState==='complete') done(); });
+      setTimeout(done,2500);
+    });
+  }).then(function(){ return ref.set({offer:pc.localDescription.sdp,t:firebase.database.ServerValue.TIMESTAMP}); }).then(function(){
+    ref.on('value',function(s){ var v=s.val(); if(v && v.answer && !pc.currentRemoteDescription && pc.signalingState==='have-local-offer') pc.setRemoteDescription({type:'answer',sdp:v.answer}).catch(end); });
+  }).catch(end);
+}
+firebase.auth().onAuthStateChanged(function(u){ _linkUser=u; });
+// The scoring device says "still here" every 10 s; each time, link up if we are not linked.
+db.ref(ctPath('activeSession')).on('value',function(s){ var v=s.val(); _activeSid=v&&v.id; if(v) linkTry(); });
 
 // Settings
 db.ref(ctPath('settings')).once('value').then(function(s){
