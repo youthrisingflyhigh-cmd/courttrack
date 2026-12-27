@@ -137,16 +137,18 @@ tr.totals-row td.pts-cell{color:var(--orange);}
 .standings-team-link{cursor:pointer;color:var(--white);font-weight:700;transition:color 0.12s;display:inline-flex;align-items:center;gap:8px;}
 .search-bar{background:var(--dark3);border:1px solid #333;border-radius:8px;color:var(--white);font-family:Barlow,sans-serif;font-size:14px;padding:10px 14px;width:100%;outline:none;margin-bottom:1.2rem;}
 .search-bar:focus{border-color:var(--orange);}
-.teams-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem;}
-.team-card{background:var(--dark2);border:1px solid #2a2a2a;border-radius:12px;overflow:hidden;cursor:pointer;transition:border-color 0.15s,transform 0.12s;}
-.team-card-header{padding:16px 20px;display:flex;align-items:center;gap:12px;}
-.team-card-badge{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:Barlow Condensed,sans-serif;font-weight:900;font-size:18px;color:#fff;flex-shrink:0;}
-.team-card-name{font-family:Barlow Condensed,sans-serif;font-size:18px;font-weight:900;color:var(--white);}
-.team-card-meta{font-size:11px;color:var(--muted);margin-top:2px;}
-.team-card-stats{padding:12px 20px;border-top:1px solid #2a2a2a;display:flex;gap:16px;}
-.tc-stat{flex:1;text-align:center;}
-.tc-stat-val{font-family:Barlow Condensed,sans-serif;font-size:20px;font-weight:900;color:var(--white);}
-.tc-stat-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+.teams-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:4rem;border-top:1px solid #2a2a2a;}
+.team-row{display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #2a2a2a;min-width:0;}
+.team-row-badge,.team-banner-badge{width:44px;height:44px;border-radius:50%;background:#1e1e1e;border:1px solid #3a3a3a;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:16px;letter-spacing:0.5px;color:var(--white);flex-shrink:0;}
+.team-row-main{flex:1;min-width:0;}
+.team-row-name{display:block;max-width:100%;padding:0;background:none;border:none;text-align:left;cursor:pointer;font-family:Barlow,sans-serif;font-size:18px;font-weight:600;line-height:1.25;color:var(--white);}
+.team-row-links{display:flex;flex-wrap:wrap;margin-top:4px;}
+.team-row-links button{padding:2px 0;background:none;border:none;cursor:pointer;font-family:Barlow,sans-serif;font-size:13px;color:#a8a8a8;}
+.team-row-links button+button{margin-left:8px;padding-left:8px;border-left:1px solid #3a3a3a;}
+.team-row-rec{text-align:right;font-size:12px;color:#a8a8a8;white-space:nowrap;}
+.team-row-rec b{display:block;font-size:16px;font-weight:600;color:var(--white);font-variant-numeric:tabular-nums;}
+@media(hover:hover){.team-row-name:hover,.team-row-links button:hover{color:var(--white);text-decoration:underline;}}
+@media(max-width:760px){.teams-grid{grid-template-columns:minmax(0,1fr);}}
 .sub-tabs{display:flex;gap:4px;margin-bottom:1.5rem;border-bottom:1px solid #2a2a2a;}
 .sub-tab{padding:8px 16px;font-size:13px;font-weight:500;cursor:pointer;background:transparent;color:var(--muted);border:none;border-bottom:2px solid transparent;margin-bottom:-1px;font-family:Barlow,sans-serif;transition:all 0.12s;}
 .sub-tab.active{color:var(--orange);border-bottom-color:var(--orange);}
@@ -284,7 +286,6 @@ th, td { padding: 10px 8px !important; }
   tr:hover td{background:rgba(255,255,255,0.02);}
   .finish-btn:hover{background:#2563eb;}
   .standings-team-link:hover{color:var(--orange);}
-  .team-card:hover{border-color:#444;transform:translateY(-2px);}
   .sub-tab:hover{color:var(--light);}
   .game-record-header:hover{background:rgba(255,255,255,0.02);}
   .game-tab:hover{color:var(--light);}
@@ -1367,8 +1368,8 @@ BYE: Ohana, AIM
     <h2 style="font-size:32px;font-weight:900;color:var(--white);">Teams & Players</h2>
   </div>
   <div class="sub-tabs">
-    <button class="sub-tab active" onclick="switchSubTab('teams')">🏀 Teams</button>
-    <button class="sub-tab" onclick="switchSubTab('players')">👤 Players</button>
+    <button class="sub-tab active" onclick="switchSubTab('teams')">Teams</button>
+    <button class="sub-tab" onclick="switchSubTab('players')">Players</button>
   </div>
   <div class="sub-panel active" id="sub-teams">
     <input class="search-bar" id="team-search-input" placeholder="🔍 Search teams..." oninput="renderTeamsTab()"/>
@@ -8911,20 +8912,19 @@ function openTeamDetail(name){
   var team=teams.find(function(t){return t.name===name;});
   var st=standings[name]||{w:0,l:0,pf:0,pa:0};
   var ps=playerStats[name]||{};
-  var color=(team&&team.color)||'#FF4500';
   var gp=st.w+st.l;
   var tP=0,tR=0,tA=0,tS=0,tB=0,tTo=0;
   Object.keys(ps).forEach(function(k){
     var p=ps[k];tP+=p.pts||0;tR+=p.reb||0;tA+=p.ast||0;tS+=p.stl||0;tB+=p.blk||0;tTo+=p.to||0;
   });
-  var banner='<div id="team-banner" style="background:var(--dark2);border:1px solid '+color+';border-radius:12px;padding:16px 20px;margin-bottom:1rem;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">'
-    +'<div style="width:48px;height:48px;border-radius:10px;background:'+color+';display:flex;align-items:center;justify-content:center;font-family:\'Barlow Condensed\',sans-serif;font-weight:900;font-size:20px;color:#fff;flex-shrink:0;">'+teamInitials(name)+'</div>'
+  var banner='<div id="team-banner" style="background:var(--dark2);border:1px solid #2a2a2a;border-radius:8px;padding:16px 20px;margin-bottom:1rem;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">'
+    +'<div class="team-banner-badge">'+teamInitials(name)+'</div>'
     +'<div style="flex:1;">'
     +'<div style="font-family:\'Barlow Condensed\',sans-serif;font-size:22px;font-weight:900;color:var(--white);">'+name+'</div>'
-    +'<div style="font-size:11px;color:var(--muted);">'+(team?team.players.length:0)+' players · '+gp+' game'+(gp!==1?'s':'')+' · <span style="color:var(--green);font-weight:700;">'+(st.w||0)+'W</span> <span style="color:var(--red);font-weight:700;">'+(st.l||0)+'L</span></div>'
+    +'<div style="font-size:11px;color:var(--muted);">'+(team?team.players.length:0)+' players · '+gp+' game'+(gp!==1?'s':'')+' · <span style="color:var(--white);font-weight:700;">'+(st.w||0)+'W</span> <span style="color:var(--white);font-weight:700;">'+(st.l||0)+'L</span></div>'
     +'</div>'
     +'<div style="display:flex;gap:16px;flex-wrap:wrap;">'
-    +'<div style="text-align:center;"><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:22px;font-weight:900;color:'+color+'">'+tP+'</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">PTS</div></div>'
+    +'<div style="text-align:center;"><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:22px;font-weight:900;color:var(--white)">'+tP+'</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">PTS</div></div>'
     +'<div style="text-align:center;"><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:22px;font-weight:900;color:var(--white)">'+tR+'</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">REB</div></div>'
     +'<div style="text-align:center;"><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:22px;font-weight:900;color:var(--white)">'+tA+'</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">AST</div></div>'
     +'<div style="text-align:center;"><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:22px;font-weight:900;color:var(--white)">'+(tS+tB)+'</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">STL+BLK</div></div>'
@@ -9100,20 +9100,22 @@ function switchSubTab(tab){
   }
 }
 
+function teamRowHtml(t){
+  var st=standings[t.name]||{w:0,l:0,pf:0,pa:0}, gp=(st.w||0)+(st.l||0);
+  var open='onclick="openTeamDetail(\''+t.name.replace(/'/g,"\\'")+'\')"';
+  return '<div class="team-row"><div class="team-row-badge">'+teamInitials(t.name)+'</div>'
+    +'<div class="team-row-main"><button type="button" class="team-row-name" '+open+'>'+t.name+'</button>'
+    +'<div class="team-row-links"><button type="button" '+open+'>Roster</button>'
+    +'<button type="button" onclick="showPage(\'schedule\')">Schedule</button>'
+    +'<button type="button" onclick="showPage(\'standings\')">Standings</button></div></div>'
+    +'<div class="team-row-rec"><b>'+(st.w||0)+'-'+(st.l||0)+'</b>'+(gp>0?((st.pf||0)/gp).toFixed(1)+' PPG':t.players.length+' players')+'</div></div>';
+}
 function renderTeamsTab(){
   var q=(document.getElementById('team-search-input').value||'').toLowerCase();
   var filtered=teams.filter(function(t){return !t.isAllStar && t.name.toLowerCase().indexOf(q)>=0;});
   var grid=document.getElementById('teams-tab-grid');
   if(!filtered.length){grid.innerHTML='<div class="empty-state">No teams match.</div>';return;}
-  grid.innerHTML=filtered.map(function(t){
-    var st=standings[t.name]||{w:0,l:0,pf:0,pa:0}; var gp=st.w+st.l;
-    return '<div class="team-card" onclick="openTeamDetail(\''+t.name.replace(/'/g,"\\'")+'\')">'+
-      '<div class="team-card-header"><div class="team-card-badge" style="background:'+t.color+'">'+teamInitials(t.name)+'</div>'+
-      '<div><div class="team-card-name">'+t.name+'</div><div class="team-card-meta">'+t.players.length+' players · '+gp+' games</div></div></div>'+
-      '<div class="team-card-stats"><div class="tc-stat"><div class="tc-stat-val" style="color:'+t.color+'">'+(st.w||0)+'</div><div class="tc-stat-lbl">Wins</div></div>'+
-      '<div class="tc-stat"><div class="tc-stat-val">'+(st.l||0)+'</div><div class="tc-stat-lbl">Losses</div></div>'+
-      '<div class="tc-stat"><div class="tc-stat-val">'+(gp>0?((st.pf||0)/gp).toFixed(1):'—')+'</div><div class="tc-stat-lbl">PPG</div></div></div></div>';
-  }).join('');
+  grid.innerHTML=filtered.map(teamRowHtml).join('');
 }
 
 // ── FORMER PLAYERS (ported from player.html's read-only version) ──
@@ -9149,7 +9151,7 @@ function getFormerPlayersAdmin(){
       var isCurrentNum=t.players.some(function(p){ return String(p.num)===String(numKey); });
       if(isCurrentNum) return;
       var nm=resolveNameForNum(t,numKey)||('Former Player #'+numKey);
-      rows.push({p:{num:numKey,name:nm},teamName:t.name,teamColor:t.color,s:s});
+      rows.push({p:{num:numKey,name:nm},teamName:t.name,s:s});
     });
   });
   rows.sort(function(a,b){return (b.s.pts||0)-(a.s.pts||0);});
@@ -9162,9 +9164,9 @@ function renderFormerPlayersAdmin(){
   section.style.display='block';
   document.getElementById('former-players-admin-body').innerHTML=rows.map(function(r){
     return '<tr>'
-      +'<td><span style="color:'+r.teamColor+';font-weight:700;">#'+r.p.num+'</span></td>'
+      +'<td><span style="color:var(--muted);font-weight:700;">#'+r.p.num+'</span></td>'
       +'<td>'+r.p.name+'</td>'
-      +'<td style="text-align:left;"><span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:8px;height:8px;border-radius:50%;background:'+r.teamColor+';display:inline-block;"></span>'+r.teamName+'</span></td>'
+      +'<td style="text-align:left;">'+r.teamName+'</td>'
       +'<td class="pts-cell">'+(r.s.pts||0)+'</td><td>'+(r.s.reb||0)+'</td><td>'+(r.s.ast||0)+'</td>'
       +'<td>'+(r.s.stl||0)+'</td><td>'+(r.s.blk||0)+'</td><td>'+(r.s.to||0)+'</td><td>'+(r.s.gp||0)+'</td>'
       +'<td><button onclick="addFormerPlayerToRoster(\''+r.teamName.replace(/'/g,"\\'")+'\','+r.p.num+',\''+r.p.name.replace(/'/g,"\\'")+'\')" style="background:var(--orange);color:#000;border:none;border-radius:6px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;">+ Add to Roster</button></td>'
@@ -9192,7 +9194,7 @@ function renderPlayersTab(){
     var ps=playerStats[t.name]||{};
     t.players.forEach(function(p){
       if(!q||p.name.toLowerCase().indexOf(q)>=0||t.name.toLowerCase().indexOf(q)>=0){
-        rows.push({p:p,teamName:t.name,teamColor:t.color,s:ps[p.num]||{}});
+        rows.push({p:p,teamName:t.name,s:ps[p.num]||{}});
       }
     });
   });
@@ -9215,9 +9217,9 @@ function renderPlayersTab(){
       }).join('')+'</tbody></table></div></div>'
       +'</td></tr>':'';
     return '<tr onclick="togglePlayerLog('+ri+')" style="cursor:pointer;" title="Click to see game-by-game stats">'
-      +'<td><span style="color:'+r.teamColor+';font-weight:700;">#'+r.p.num+'</span></td>'
+      +'<td><span style="color:var(--muted);font-weight:700;">#'+r.p.num+'</span></td>'
       +'<td>'+r.p.name+(games.length?' <span style="font-size:10px;color:var(--muted);">▼ '+games.length+' games</span>':'')+'</td>'
-      +'<td style="text-align:left;"><span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:8px;height:8px;border-radius:50%;background:'+r.teamColor+';display:inline-block;"></span>'+r.teamName+'</span></td>'
+      +'<td style="text-align:left;">'+r.teamName+'</td>'
       +'<td class="pts-cell">'+(r.s.pts||0)+'</td><td>'+(r.s.reb||0)+'</td><td>'+(r.s.ast||0)+'</td>'
       +'<td>'+(r.s.stl||0)+'</td><td>'+(r.s.blk||0)+'</td><td>'+(r.s.to||0)+'</td><td>'+(r.s.gp||0)+'</td></tr>'
       +gameLogHtml;

@@ -42,15 +42,15 @@ h1,h2,h3{font-family:'Barlow Condensed',sans-serif;}
 /* Shared card recipe — every *-card class below inherits this look via
    the comma-grouped rule so the whole app gets one consistent elevation
    and edge treatment instead of each card drifting slightly. */
-.stats-card,.potw-card,.split-card,.top-scorers-card,.team-card,.hero-banner,
+.stats-card,.potw-card,.split-card,.top-scorers-card,.hero-banner,
 .score-box,.stat-card,.location-card,.stream-card,.footer-bar{
   box-shadow:var(--shadow-card);
   border-color:var(--line);
 }
 /* Signature: a gold-to-orange hairline across the top of every primary
    card — the one recurring detail that ties the whole app together. */
-.stats-card,.potw-card,.split-card,.top-scorers-card,.team-card{position:relative;}
-.stats-card::before,.potw-card::before,.split-card::before,.top-scorers-card::before,.team-card::before{
+.stats-card,.potw-card,.split-card,.top-scorers-card{position:relative;}
+.stats-card::before,.potw-card::before,.split-card::before,.top-scorers-card::before{
   content:'';position:absolute;top:0;left:0;right:0;height:2px;
   background:linear-gradient(90deg,var(--orange),var(--gold));
   opacity:0.9;
@@ -209,16 +209,18 @@ tr:hover td{background:rgba(255,255,255,0.025);}
 .lb-stat-label{font-size:10px;color:var(--muted);text-align:right;}
 
 /* ── TEAMS ── */
-.teams-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem;}
-.team-card{background:var(--dark2);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
-.team-card-header{padding:16px 20px;display:flex;align-items:center;gap:12px;}
-.team-card-badge{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:18px;color:#fff;flex-shrink:0;}
-.team-card-name{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:900;color:var(--white);}
-.team-card-meta{font-size:11px;color:var(--muted);margin-top:2px;}
-.team-card-stats{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:16px;}
-.tc-stat{flex:1;text-align:center;}
-.tc-stat-val{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:900;color:var(--white);}
-.tc-stat-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+.teams-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:4rem;border-top:1px solid #2a2a2a;}
+.team-row{display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #2a2a2a;min-width:0;}
+.team-row-badge,.team-banner-badge{width:44px;height:44px;border-radius:50%;background:#1e1e1e;border:1px solid #3a3a3a;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:16px;letter-spacing:0.5px;color:var(--white);flex-shrink:0;}
+.team-row-main{flex:1;min-width:0;}
+.team-row-name{display:block;max-width:100%;padding:0;background:none;border:none;text-align:left;cursor:pointer;font-family:Barlow,sans-serif;font-size:18px;font-weight:600;line-height:1.25;color:var(--white);}
+.team-row-links{display:flex;flex-wrap:wrap;margin-top:4px;}
+.team-row-links button{padding:2px 0;background:none;border:none;cursor:pointer;font-family:Barlow,sans-serif;font-size:13px;color:#a8a8a8;}
+.team-row-links button+button{margin-left:8px;padding-left:8px;border-left:1px solid #3a3a3a;}
+.team-row-rec{text-align:right;font-size:12px;color:#a8a8a8;white-space:nowrap;}
+.team-row-rec b{display:block;font-size:16px;font-weight:600;color:var(--white);font-variant-numeric:tabular-nums;}
+@media(hover:hover){.team-row-name:hover,.team-row-links button:hover{color:var(--white);text-decoration:underline;}}
+@media(max-width:760px){.teams-grid{grid-template-columns:minmax(0,1fr);}}
 
 /* ── SCHEDULE ── */
 .schedule-week{margin-bottom:1.5rem;}
@@ -472,8 +474,8 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
 .stats-card-header{font-size:22px;}
 .tsc-header a,.split-card-header a{white-space:nowrap;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:1px;text-transform:uppercase;}
 .hero-title,.pp-title,.ps-season-title,.flow-title,.loc-tier-title{font-family:'Bebas Neue','Barlow Condensed',sans-serif;font-weight:400;letter-spacing:1px;}
-.stats-card,.potw-card,.split-card,.top-scorers-card,.team-card{border-radius:10px;}
-.stats-card::before,.potw-card::before,.split-card::before,.top-scorers-card::before,.team-card::before{background:var(--orange);height:3px;}
+.stats-card,.potw-card,.split-card,.top-scorers-card{border-radius:10px;}
+.stats-card::before,.potw-card::before,.split-card::before,.top-scorers-card::before{background:var(--orange);height:3px;}
 </style>
 </head>
 <body>
@@ -3411,19 +3413,18 @@ function openTeamDetail(name){
   window.scrollTo(0,0);
   var team=teams.find(function(t){return t.name===name;});
   var st=standings[name]||{w:0,l:0,pf:0,pa:0};
-  var color=(team&&team.color)||'#FF5C00';
   var gp=st.w+st.l;
   var tP=0,tR=0,tA=0,tS=0,tB=0;
   // regular-season totals, from the same player rows as the stats table (playoff games left out)
   getMergedPlayerRows().filter(function(r){ return normTeam(r.teamName)===normTeam(name); }).forEach(function(r){ var p=r.s||{}; tP+=p.pts||0;tR+=p.reb||0;tA+=p.ast||0;tS+=p.stl||0;tB+=p.blk||0; });
-  var banner='<div id="team-banner" style="background:var(--dark2);border:1px solid '+color+';border-radius:12px;padding:16px 20px;margin-bottom:1rem;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">'
-    +'<div style="width:48px;height:48px;border-radius:10px;background:'+color+';display:flex;align-items:center;justify-content:center;font-family:\'Barlow Condensed\',sans-serif;font-weight:900;font-size:20px;color:#fff;flex-shrink:0;">'+teamInitials(name)+'</div>'
+  var banner='<div id="team-banner" style="background:var(--dark2);border:1px solid #2a2a2a;border-radius:8px;padding:16px 20px;margin-bottom:1rem;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">'
+    +'<div class="team-banner-badge">'+teamInitials(name)+'</div>'
     +'<div style="flex:1;">'
     +'<div style="font-family:\'Barlow Condensed\',sans-serif;font-size:22px;font-weight:900;color:var(--white);">'+name+'</div>'
-    +'<div style="font-size:11px;color:var(--muted);">'+(team?team.players.length:0)+' players · '+gp+' game'+(gp!==1?'s':'')+' · <span style="color:var(--green);font-weight:700;">'+(st.w||0)+'W</span> <span style="color:var(--red);font-weight:700;">'+(st.l||0)+'L</span></div>'
+    +'<div style="font-size:11px;color:var(--muted);">'+(team?team.players.length:0)+' players · '+gp+' game'+(gp!==1?'s':'')+' · <span style="color:var(--white);font-weight:700;">'+(st.w||0)+'W</span> <span style="color:var(--white);font-weight:700;">'+(st.l||0)+'L</span></div>'
     +'</div>'
     +'<div style="display:flex;gap:16px;flex-wrap:wrap;">'
-    +'<div style="text-align:center;"><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:22px;font-weight:900;color:'+color+'">'+tP+'</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">PTS</div></div>'
+    +'<div style="text-align:center;"><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:22px;font-weight:900;color:var(--white)">'+tP+'</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">PTS</div></div>'
     +'<div style="text-align:center;"><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:22px;font-weight:900;color:var(--white)">'+tR+'</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">REB</div></div>'
     +'<div style="text-align:center;"><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:22px;font-weight:900;color:var(--white)">'+tA+'</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">AST</div></div>'
     +'<div style="text-align:center;"><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:22px;font-weight:900;color:var(--white)">'+(tS+tB)+'</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">STL+BLK</div></div>'
@@ -3442,34 +3443,21 @@ function clearTeamBanner(){
 }
 
 // ── TEAMS ──
+function teamRowHtml(t){
+  var st=standings[t.name]||{w:0,l:0,pf:0,pa:0}, gp=(st.w||0)+(st.l||0);
+  var open='onclick="openTeamDetail(\''+t.name.replace(/'/g,"\\'")+'\')"';
+  return '<div class="team-row"><div class="team-row-badge">'+teamInitials(t.name)+'</div>'
+    +'<div class="team-row-main"><button type="button" class="team-row-name" '+open+'>'+t.name+'</button>'
+    +'<div class="team-row-links"><button type="button" '+open+'>Roster</button>'
+    +'<button type="button" onclick="showTab(\'schedule\')">Schedule</button>'
+    +'<button type="button" onclick="showTab(\'standings\')">Standings</button></div></div>'
+    +'<div class="team-row-rec"><b>'+(st.w||0)+'-'+(st.l||0)+'</b>'+(gp>0?((st.pf||0)/gp).toFixed(1)+' PPG':t.players.length+' players')+'</div></div>';
+}
 function renderTeams(){
   var el=document.getElementById('tab-teams');
   if(!teams.length){el.innerHTML='<div class="no-game"><h2>No teams yet.</h2></div>';return;}
   var html='<h2 style="font-size:28px;font-weight:900;color:var(--white);margin-bottom:1.5rem;">Teams</h2><div class="teams-grid">';
-  teams.forEach(function(t){
-    if(t.isAllStar) return;
-    var st=standings[t.name]||{w:0,l:0,pf:0,pa:0}; var gp=st.w+st.l;
-    var ps=playerStats[t.name]||{};
-    var mergedForTeam=getAllPlayers().filter(function(r){return r.teamName===t.name;});
-    var mergedByNum={};
-    mergedForTeam.forEach(function(r){ mergedByNum[r.p.num]=r.s; });
-    var rosterHtml=t.players.map(function(p){
-      var s=mergedByNum[p.num]||{};
-      return '<tr><td><span style="color:var(--orange)">#'+p.num+'</span></td><td>'+p.name+'</td>'
-        +'<td style="color:var(--muted)">'+p.pos+'</td><td class="pts-cell">'+(s.pts||0)+'</td>'
-        +'<td>'+(s.reb||0)+'</td><td>'+(s.ast||0)+'</td><td>'+(s.gp||0)+'</td></tr>';
-    }).join('');
-    html+='<div class="team-card" style="cursor:pointer;" onclick="openTeamDetail(\''+t.name.replace(/'/g,"\\'")+'\');">'
-      +'<div class="team-card-header"><div class="team-card-badge" style="background:var(--orange)">'+teamInitials(t.name)+'</div>'
-      +'<div style="flex:1;"><div class="team-card-name">'+t.name+'</div><div class="team-card-meta">'+t.players.length+' players · '+gp+' games</div></div>'
-      +'<span style="font-size:11px;color:var(--muted);">Players →</span></div>'
-      +'<div class="team-card-stats"><div class="tc-stat"><div class="tc-stat-val" style="color:var(--white)">'+(st.w||0)+'</div><div class="tc-stat-lbl">Wins</div></div>'
-      +'<div class="tc-stat"><div class="tc-stat-val">'+(st.l||0)+'</div><div class="tc-stat-lbl">Losses</div></div>'
-      +'<div class="tc-stat"><div class="tc-stat-val">'+(gp>0?((st.pf||0)/gp).toFixed(1):'—')+'</div><div class="tc-stat-lbl">PPG</div></div></div>'
-      +(t.players.length?'<div style="overflow-x:auto;"><table><thead><tr><th>#</th><th>Player</th><th>POS</th><th>PTS</th><th>REB</th><th>AST</th><th>GP</th></tr></thead><tbody>'+rosterHtml+'</tbody></table></div>'
-        :'<div style="padding:14px 20px;font-size:13px;color:var(--muted);">No players added.</div>')
-      +'</div>';
-  });
+  html+=teams.filter(function(t){return !t.isAllStar;}).map(teamRowHtml).join('');
   html+='</div>';
   el.innerHTML=html;
 }
