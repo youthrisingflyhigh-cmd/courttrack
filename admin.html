@@ -1831,9 +1831,12 @@ function shotClockStart(){
   if(btn){ btn.style.background = '#22c55e'; btn.textContent = '▶'; }
   var miniBtn=document.getElementById('mini-shotclock-btn');
   if(miniBtn){ miniBtn.style.background='#22c55e'; miniBtn.style.borderColor='#22c55e'; miniBtn.textContent='⏸'; }
+  var mark={t:Date.now()};
   shotClockInterval = setInterval(function(){
+    var n=_secsSince(mark);
+    if(n<1) return;
     if(shotClockSeconds > 0){
-      shotClockSeconds--;
+      shotClockSeconds=Math.max(0,shotClockSeconds-n);
       shotClockUpdate();
     } else {
       shotClockStop();
@@ -1842,7 +1845,7 @@ function shotClockStart(){
       playHorn(2.1);
       flashClock(600);
     }
-  }, 1000);
+  }, 100);
   shotClockUpdate();
 }
 
@@ -2673,6 +2676,13 @@ function timerUpdate(){
   try{ updateLiveMinutes(); }catch(e){}      // the minutes on every chip tick along with the clock
 }
 
+// Whole seconds of real time since the last call. The clocks count with this instead of counting ticks, because a pop-up
+// (foul trouble, foul out) or a busy tablet holds ticks back, and the clock would fall behind the real game.
+function _secsSince(mark){
+  var n=Math.floor((Date.now()-mark.t)/1000);
+  if(n>0) mark.t+=n*1000;
+  return n;
+}
 function timerStart(){
   var _cpn=document.getElementById('clock-paused-note'); if(_cpn) _cpn.style.display='none';
   if(timerRunning) return;
@@ -2682,19 +2692,22 @@ function timerStart(){
   document.getElementById('timer-start-btn').textContent = '▶ Running';
   var miniBtn=document.getElementById('mini-clock-btn');
   if(miniBtn){ miniBtn.style.background='#22c55e'; miniBtn.style.borderColor='#22c55e'; miniBtn.textContent='⏸'; }
+  var mark={t:Date.now()};
   timerInterval = setInterval(function(){
-    if(timerSeconds > 0){
-      timerSeconds--;
+    var n=_secsSince(mark);
+    if(n>0 && timerSeconds > 0){
+      var before=timerSeconds;
+      timerSeconds=Math.max(0,timerSeconds-n);
       timerUpdate();
       gameClockCountdownCheck(timerSeconds);
-      checkCloseGameShotClockRule(timerSeconds);
+      checkCloseGameShotClockRule(before>120 && timerSeconds<120 ? 120 : timerSeconds);
       if(timerSeconds === 0){
         timerStop();
         playHorn();
         flashClock();
       }
     }
-  }, 1000);
+  }, 100);
   timerUpdate();
   // Starting the game clock (play resumes) starts the shot clock back up
   // too, as long as it's actually in use — matches the auto-stop pairing.

@@ -1182,6 +1182,7 @@ function gameSigNoClocks(v){
 }
 function handleGameUpdate(v){
   game=v||null;
+  if(game && game.liveScore){ game.homeScore=game.liveScore.home||0; game.awayScore=game.liveScore.away||0; }      // the newest score arrives first, on its own
   syncLiveClock();
   pushScoreOverlay();                      // the score on top of the stream
   var sig=gameSigNoClocks(game);
@@ -2228,6 +2229,29 @@ document.addEventListener('click',function(e){
 // those updates — same idea as the scoreboard — so the clock stays smooth if
 // the connection lags, and snaps back to the real value whenever a fresh
 // update arrives (pauses, timeouts, manual edits all stay accurate).
+// Clock updates can arrive late on slow WiFi. A late one must not drag a running clock back up, so while the clock runs an update
+// that is behind our own countdown is ignored. If we stay ahead for 4 s it is not lateness — we really are ahead — so ease back.
+// Pauses, resets and time added by the scorekeeper always apply at once.
+function resyncClock(c,secs,running){
+  if(c.running && running && c.last!=null){
+    if(secs===c.last) return;                                   // nothing new about the clock in this update
+    if(secs<c.last && secs>c.secs){
+      var now=Date.now(), lead=secs-c.secs;
+      c.last=secs;
+      if(!c.since){ c.since=now; c.lead=lead; return; }
+      c.lead=Math.min(c.lead,lead);
+      if(now-c.since<4000) return;
+      if(c.lead<=2) c.hold=c.lead; else c.secs=secs;            // a second or two: wait for it; more: jump
+      c.since=0; return;
+    }
+  }
+  c.secs=secs; c.last=secs; c.running=running; c.since=0; c.hold=0;
+}
+function clockTick(c){                                          // one second passes; true if the number changed
+  if(!c.running || !(c.secs>0)) return false;
+  if(c.hold>0){ c.hold--; return false; }
+  c.secs--; return true;
+}
 var _liveClock={secs:null,running:false};
 function fmtLiveClock(sec){
   var m=Math.floor(sec/60), s=sec%60;
@@ -2236,10 +2260,9 @@ function fmtLiveClock(sec){
 function syncLiveClock(){
   var c=game&&game.clock;
   if(c && c.seconds!=null){
-    _liveClock.secs=Math.max(0,parseInt(c.seconds,10)||0);
-    _liveClock.running=!!c.running;
+    resyncClock(_liveClock,Math.max(0,parseInt(c.seconds,10)||0),!!c.running);
   } else {
-    _liveClock.secs=null; _liveClock.running=false;
+    _liveClock.secs=null; _liveClock.running=false; _liveClock.last=null;
   }
 }
 function paintLiveClock(){
@@ -2260,7 +2283,7 @@ function paintLiveClock(){
   }
 }
 setInterval(function(){
-  if(_liveClock.running && _liveClock.secs>0){ _liveClock.secs--; paintLiveClock(); }
+  if(clockTick(_liveClock)) paintLiveClock();
 },1000);
 
 function renderLive(){

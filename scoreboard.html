@@ -553,6 +553,29 @@ function stopHorn(){
 // push (so drift/pauses/manual edits stay accurate), but the actual
 // second-by-second countdown and the exact 0:00 horn firing happen in
 // tickLocalClocks() below, driven by this screen's own local timer.
+// Clock updates can arrive late on slow WiFi. A late one must not drag a running clock back up, so while the clock runs an update
+// that is behind our own countdown is ignored. If we stay ahead for 4 s it is not lateness — we really are ahead — so ease back.
+// Pauses, resets and time added by the scorekeeper always apply at once.
+function resyncClock(c,secs,running){
+  if(c.running && running && c.last!=null){
+    if(secs===c.last) return;                                   // nothing new about the clock in this update
+    if(secs<c.last && secs>c.secs){
+      var now=Date.now(), lead=secs-c.secs;
+      c.last=secs;
+      if(!c.since){ c.since=now; c.lead=lead; return; }
+      c.lead=Math.min(c.lead,lead);
+      if(now-c.since<4000) return;
+      if(c.lead<=2) c.hold=c.lead; else c.secs=secs;            // a second or two: wait for it; more: jump
+      c.since=0; return;
+    }
+  }
+  c.secs=secs; c.last=secs; c.running=running; c.since=0; c.hold=0;
+}
+function clockTick(c){                                          // one second passes; true if the number changed
+  if(!c.running || !(c.secs>0)) return false;
+  if(c.hold>0){ c.hold--; return false; }
+  c.secs--; return true;
+}
 var localClock = {secs:0, running:false};
 var localShot = {secs:24, running:false, off:false};
 var _clockZeroFired = false;
@@ -625,8 +648,7 @@ function tickLocalClocks(){
     if(localBreak.secs === 0 && !_breakZeroFired){ _breakZeroFired = true; localBreak.running = false; playHorn(3); }
     renderClockDisplay();
   }
-  if(localClock.running && localClock.secs > 0){
-    localClock.secs--;
+  if(clockTick(localClock)){
     renderClockDisplay();
     gameClockCountdownCheck(localClock.secs);
     if(localClock.secs === 0 && !_clockZeroFired){
@@ -634,8 +656,7 @@ function tickLocalClocks(){
       playHorn(7);
     }
   }
-  if(localShot.running && !localShot.off && localShot.secs > 0){
-    localShot.secs--;
+  if(!localShot.off && clockTick(localShot)){
     renderShotClockDisplay();
     if(localShot.secs === 0 && !_shotZeroFired){
       _shotZeroFired = true;
@@ -746,25 +767,8 @@ function renderGame(game){
   // Bonus: the sign under the timeouts + the lights next to the score
   updateBonusSigns(hFouls, aFouls);
 
-  // Clock — resync the local predictive clock; tickLocalClocks() owns the
-  // actual countdown display + horn firing (see LOCAL PREDICTIVE CLOCK above).
-  if(game.clock){
-    var secs = game.clock.seconds || 0;
-    localClock.secs = secs;
-    localClock.running = !!game.clock.running;
-    if(secs > 0) _clockZeroFired = false;
-    renderClockDisplay();
-  }
-
-  // Shot clock — same resync pattern as the game clock above.
-  if(game.shotClock){
-    var scSecs = game.shotClock.seconds != null ? game.shotClock.seconds : 30;
-    localShot.secs = scSecs;
-    localShot.running = !!game.shotClock.running;
-    localShot.off = !!game.shotClock.off;
-    if(scSecs > 0) _shotZeroFired = false;
-    renderShotClockDisplay();
-  }
+  // The clocks are not touched here: they resync only when a clock update arrives (syncClocks below), so a score or foul
+  // can never put an older time back on the screen.
 
   // Bottom ticker
   document.getElementById('bottom-ticker').textContent =
@@ -777,6 +781,19 @@ function renderGame(game){
 // entire play-by-play and every player's stats: 70–120 KB late in a game, for ~250 bytes of information.
 // Listen to just the fields it shows instead.
 var _GAME_KEYS=['homeScore','awayScore','hi','ai','q','status','date','hHalfTeamFouls','aHalfTeamFouls','hTimeoutsUsed','aTimeoutsUsed','clock','shotClock'];
+function syncClocks(k,v){
+  if(!v) return;
+  if(k==='clock'){          // tickLocalClocks() owns the countdown + horn (see LOCAL PREDICTIVE CLOCK above)
+    resyncClock(localClock, v.seconds || 0, !!v.running);
+    if(localClock.secs > 0) _clockZeroFired = false;
+    renderClockDisplay();
+  } else if(k==='shotClock'){
+    localShot.off = !!v.off;
+    resyncClock(localShot, v.seconds != null ? v.seconds : 30, !!v.running);
+    if(localShot.secs > 0) _shotZeroFired = false;
+    renderShotClockDisplay();
+  }
+}
 var _G={}, _gSeen={}, _gSeenCount=0, _gQueued=false;
 function _queueGameRender(){
   if(_gQueued || _gSeenCount<_GAME_KEYS.length) return;      // wait until every field has reported once
@@ -786,6 +803,7 @@ function _queueGameRender(){
 _GAME_KEYS.forEach(function(k){
   db.ref(ctPath('game/'+k)).on('value', function(snap){
     _G[k]=snap.val();
+    syncClocks(k,_G[k]);
     if(!_gSeen[k]){ _gSeen[k]=true; _gSeenCount++; }
     _queueGameRender();
   });
@@ -828,6 +846,7 @@ db.ref(ctPath('threePointContest')).on('value', function(s){
 db.ref(ctPath('game/liveScore')).on('value', function(s){
   var score = s.val();
   if(!score) return;
+  _G.homeScore=score.home||0; _G.awayScore=score.away||0;      // newest score: a redraw before the full game arrives must not bring the old one back
   document.getElementById('sb-home-score').textContent = score.home || 0;
   document.getElementById('sb-away-score').textContent = score.away || 0;
 });

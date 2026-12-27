@@ -202,10 +202,38 @@ function setScore(id,v){
 ['hscore','ascore'].forEach(function(id){ $(id).addEventListener('animationend',function(){ this.classList.remove('pop'); }); });   // the pop is a one-off
 
 // ---- local predictive clocks (same idea as scoreboard.html: resync on every update, count down between them) ----
+// Clock updates can arrive late on slow WiFi. A late one must not drag a running clock back up, so while the clock runs an update
+// that is behind our own countdown is ignored. If we stay ahead for 4 s it is not lateness — we really are ahead — so ease back.
+// Pauses, resets and time added by the scorekeeper always apply at once.
+function resyncClock(c,secs,running){
+  if(c.running && running && c.last!=null){
+    if(secs===c.last) return;                                   // nothing new about the clock in this update
+    if(secs<c.last && secs>c.secs){
+      var now=Date.now(), lead=secs-c.secs;
+      c.last=secs;
+      if(!c.since){ c.since=now; c.lead=lead; return; }
+      c.lead=Math.min(c.lead,lead);
+      if(now-c.since<4000) return;
+      if(c.lead<=2) c.hold=c.lead; else c.secs=secs;            // a second or two: wait for it; more: jump
+      c.since=0; return;
+    }
+  }
+  c.secs=secs; c.last=secs; c.running=running; c.since=0; c.hold=0;
+}
+function clockTick(c){                                          // one second passes; true if the number changed
+  if(!c.running || !(c.secs>0)) return false;
+  if(c.hold>0){ c.hold--; return false; }
+  c.secs--; return true;
+}
 var localClock={secs:0,running:false}, localShot={secs:24,running:false,off:false};
 function renderClock(){
   var c=$('clock'); c.textContent=fmtClock(localClock.secs);
   c.className='clock'+(c.classList.contains('final')?' final':'')+(localClock.secs<=30?' urgent':(localClock.secs<=60?' warn':''));
+}
+function syncClocks(k,v){
+  if(!v) return;
+  if(k==='clock') resyncClock(localClock,v.seconds||0,!!v.running);
+  else if(k==='shotClock'){ localShot.off=!!v.off; resyncClock(localShot,v.seconds!=null?v.seconds:24,!!v.running); }
 }
 function renderShot(){
   var s=$('shot');
@@ -215,8 +243,8 @@ function renderShot(){
 }
 setInterval(function(){
   if(finalShown) return;
-  if(localClock.running && localClock.secs>0){ localClock.secs--; renderClock(); }
-  if(localShot.running && !localShot.off && localShot.secs>0){ localShot.secs--; renderShot(); }
+  if(clockTick(localClock)) renderClock();
+  if(!localShot.off && clockTick(localShot)) renderShot();
 },1000);
 
 // ---- delay: updates wait their turn so the score can match a video that runs behind real time ----
@@ -250,8 +278,7 @@ function renderGame(g){
   if(finalShown){ clk.textContent='FINAL'; clk.className='clock final'; $('half').classList.add('hide'); $('shot').classList.add('hide'); }
   else {
     $('half').classList.remove('hide'); $('half').textContent='H'+(g.q||1);
-    if(g.clock){ localClock.secs=g.clock.seconds||0; localClock.running=!!g.clock.running; }
-    if(g.shotClock){ localShot.secs=g.shotClock.seconds!=null?g.shotClock.seconds:24; localShot.running=!!g.shotClock.running; localShot.off=!!g.shotClock.off; }
+    syncClocks('clock',g.clock); syncClocks('shotClock',g.shotClock);
     renderClock(); renderShot();
   }
   if(!tpcActive) showBar(true);
@@ -315,10 +342,10 @@ if(DEMO){
   var G={}, seen={}, seenN=0, queued=false;
   function queue(){ if(queued||seenN<KEYS.length) return; queued=true; setTimeout(function(){ queued=false; var snap=JSON.parse(JSON.stringify(G)); later(function(){ renderGame(snap); }); },0); }   // fields saved together are drawn once
   KEYS.forEach(function(k){
-    db.ref(ctPath('game/'+k)).on('value',function(snap){ G[k]=snap.val(); if(!seen[k]){ seen[k]=true; seenN++; } queue(); });
+    db.ref(ctPath('game/'+k)).on('value',function(snap){ var v=G[k]=snap.val(); if(k==='clock'||k==='shotClock') later(function(){ syncClocks(k,v); }); if(!seen[k]){ seen[k]=true; seenN++; } queue(); });
   });
   db.ref(ctPath('game/liveScore')).on('value',function(s){          // fast path: the score shows the moment a tap is saved
-    var sc=s.val(); if(!sc) return; later(function(){ setScore('hscore',sc.home||0); setScore('ascore',sc.away||0); });
+    var sc=s.val(); if(!sc) return; G.homeScore=sc.home||0; G.awayScore=sc.away||0; later(function(){ setScore('hscore',sc.home||0); setScore('ascore',sc.away||0); });
   });
   db.ref(ctPath('threePointContest')).on('value',function(s){ var v=s.val(); later(function(){ renderTpc(v); }); });
 }
