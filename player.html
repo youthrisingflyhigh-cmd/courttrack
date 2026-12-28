@@ -2022,6 +2022,13 @@ function buildScheduleResults(){
 // this — if it changes in one it has to change in the other.)
 // The six-team bracket shared by 35+ and 40+: seeds 1-2 get a bye, quarterfinals #3 v #6 and #4 v #5, then semifinals and the event day.
 // Each division supplies its own dates, venues and event-day times below (a date or venue still unknown is shown as TBD).
+// Winter 2027 top-4 divisions: playoff dates, gyms and times (semifinals, then event day: 3-point, All-Star, Championship)
+var BRACKET4_CFG={
+  'winter-2027/6-2-under-division':{sf:'3/18',sfLoc:'Muwekma Ohlone Middle School',sfTimes:['6:30 PM','7:30 PM'],ev:'3/25',evLoc:'Muwekma Ohlone Middle School',shootName:'3-Point Shootout',shoot:'6:30 PM',allStar:'7:00 PM',champ:'8:00 PM'},
+  'winter-2027/40-division':{sf:'3/7',sfLoc:'Muwekma Ohlone Middle School',sfTimes:['10:30 AM','11:30 AM'],ev:'3/14',evLoc:'Pioneer High School',shootName:'3-Point Contest',shoot:'10:30 – 11:00 AM',allStar:'11:00 AM',champ:'12:00 PM'},
+  'winter-2027/6-2-and-under-recreation-division':{sf:'3/22',sfLoc:'Muwekma Ohlone Middle School',sfTimes:['6:30 PM','7:30 PM'],ev:'3/29',evLoc:'Alviso Youth Center',shootName:'3-Point Shootout',shoot:'6:25 PM',allStar:'7:15 PM',champ:'8:10 PM'}
+};
+function bracket4Cfg(){ for(var k in BRACKET4_CFG){ if(CT_BASE.indexOf(k)!==-1) return BRACKET4_CFG[k]; } return null; }
 var BRACKET6_CFG={
   'w35':{qfDate:'3/17',sfDate:'3/24',evDate:'3/31',qfTimes:['6:30 PM','7:30 PM'],sfTimes:['6:30 PM','7:30 PM'],qfLoc:'Muwekma Ohlone Middle School',sfLoc:'Muwekma Ohlone Middle School',evLoc:'Muwekma Ohlone Middle School',shootName:'3-Point Shootout',shootTime:'6:30 PM',allStarTime:'7:00 PM',champTime:'8:00 PM'},     // Winter 2027 · 35+ (9 teams: top 6, byes for #1-#2)
   '35':{qfDate:'12/2',sfDate:'12/9',evDate:'12/16',qfTimes:['7:00 PM','8:00 PM'],sfTimes:['7:00 PM','8:00 PM'],qfLoc:'Oak Grove Small Gym',sfLoc:'Oak Grove Small Gym',evLoc:'Muwekma Ohlone Middle School',shootName:'3-Point Shootout',shootTime:'6:30 PM',allStarTime:'7:00 PM',champTime:'8:00 PM'},
@@ -2629,7 +2636,7 @@ function renderSchedule(){
   var rounds={};
   // Playoff weeks (round 9+) are covered by the bracket below now — drop
   // the placeholder TBD-vs-TBD rows for them out of this weekly list.
-  schedule.forEach(function(g,i){var r=g.round||1;if(!_isThursdayLeagueForFilter&&(g.isPlayoff||r>=9))return;if(!rounds[r])rounds[r]=[];rounds[r].push({g:g,i:i});});
+  schedule.forEach(function(g,i){var r=g.round||1;if(!_isThursdayLeagueForFilter&&(g.isPlayoff||(CT_BASE===LEGACY_BASE&&r>=9)))return;   /* round 9+ placeholders were a Summer 2026 thing; Winter 35+ week 9 (3/10) is a real week */if(!rounds[r])rounds[r]=[];rounds[r].push({g:g,i:i});});
   var html='';
   var weeksHtml='';
   var _schRes=buildScheduleResults();   // saved results for rows still marked Upcoming
@@ -2679,7 +2686,7 @@ function renderSchedule(){
   // team-name sniffing broke down once two different divisions (Summer
   // 2026 35+ and Fall 2026 35+) could plausibly share the same team
   // names (Ohana, Fly High, etc. carrying over season to season).
-  var isThursdayLeague=CT_BASE.indexOf('6-2-under')!==-1;
+  var isThursdayLeague=CT_BASE.indexOf('6-2-under')!==-1 && !bracket4Cfg();     // the old Thursday bracket; Winter 2027 uses the dated top-4 one
   var isFall2026ThirtyFive=CT_BASE.indexOf('fall-2026')!==-1 && CT_BASE.indexOf('35-men-s-league')!==-1;
 
   // Any other brand-new division (e.g. a 40+ league) gets the same blank
@@ -2701,6 +2708,10 @@ function renderSchedule(){
   var blankShootTime=isFall2026ThirtyFive?'6:30 PM':(isFall2026Forty?'10:30 – 11:00 AM':'TBD');
   var blankAllStarTime=isFall2026ThirtyFive?'7:00 PM':(isFall2026Forty?'11:00 AM':'TBD');
   var blankChampTime=isFall2026ThirtyFive?'8:00 PM':(isFall2026Forty?'12:00 PM':'TBD');
+  var blankSemiTimes=['TBD','TBD'];
+  var b4=bracket4Cfg();
+  if(b4){ blankSemiDate=b4.sf; blankLocation=b4.sfLoc; blankSemiTimes=b4.sfTimes; blankEventDate=b4.ev; blankEventLocation=b4.evLoc;
+          blankShootName=b4.shootName; blankShootTime=b4.shoot; blankAllStarTime=b4.allStar; blankChampTime=b4.champ; }
 
   if(CT_BASE.indexOf('winter-2027/35-men-s-division')!==-1){
     html += fallSixBracketHtml(BRACKET6_CFG['w35']);   // 9 teams: top 6, #1 and #2 get a bye
@@ -2724,8 +2735,8 @@ function renderSchedule(){
     html += '<div style="display:flex;flex-direction:column;gap:0;">';
     html += '<div style="font-family:\'Barlow Condensed\',sans-serif;font-size:11px;font-weight:700;color:#888;letter-spacing:2px;text-transform:uppercase;text-align:center;margin-bottom:4px;">SEMIFINALS · '+blankSemiDate+'</div>';
     html += '<div style="font-size:10px;color:#555;text-align:center;margin-bottom:12px;">📍 '+blankLocation+'</div>';
-    html += f26Card([{seed:'#1',name:bracketSeedNames(4)[0]||'Seed 1',border:true},{seed:'#4',name:bracketSeedNames(4)[3]||'Seed 4'}],'TBD');
-    html += f26Card([{seed:'#2',name:bracketSeedNames(4)[1]||'Seed 2',border:true},{seed:'#3',name:bracketSeedNames(4)[2]||'Seed 3'}],'TBD');
+    html += f26Card([{seed:'#1',name:bracketSeedNames(4)[0]||'Seed 1',border:true},{seed:'#4',name:bracketSeedNames(4)[3]||'Seed 4'}],blankSemiTimes[0]);
+    html += f26Card([{seed:'#2',name:bracketSeedNames(4)[1]||'Seed 2',border:true},{seed:'#3',name:bracketSeedNames(4)[2]||'Seed 3'}],blankSemiTimes[1]);
     html += '</div>';
     html += '<div style="position:relative;width:40px;height:200px;flex-shrink:0;">';
     html += '<div style="position:absolute;top:32px;left:0;right:0;height:2px;background:#333;"></div>';

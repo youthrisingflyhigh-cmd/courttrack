@@ -5568,6 +5568,13 @@ window.retryPendingFinish = function(){
 // this — if it changes in one it has to change in the other.)
 // The six-team bracket shared by 35+ and 40+: seeds 1-2 get a bye, quarterfinals #3 v #6 and #4 v #5, then semifinals and the event day.
 // Each division supplies its own dates, venues and event-day times below (a date or venue still unknown is shown as TBD).
+// Winter 2027 top-4 divisions: playoff dates, gyms and times (semifinals, then event day: 3-point, All-Star, Championship)
+var BRACKET4_CFG={
+  'winter-2027/6-2-under-division':{sf:'3/18',sfLoc:'Muwekma Ohlone Middle School',sfTimes:['6:30 PM','7:30 PM'],ev:'3/25',evLoc:'Muwekma Ohlone Middle School',shootName:'3-Point Shootout',shoot:'6:30 PM',allStar:'7:00 PM',champ:'8:00 PM'},
+  'winter-2027/40-division':{sf:'3/7',sfLoc:'Muwekma Ohlone Middle School',sfTimes:['10:30 AM','11:30 AM'],ev:'3/14',evLoc:'Pioneer High School',shootName:'3-Point Contest',shoot:'10:30 – 11:00 AM',allStar:'11:00 AM',champ:'12:00 PM'},
+  'winter-2027/6-2-and-under-recreation-division':{sf:'3/22',sfLoc:'Muwekma Ohlone Middle School',sfTimes:['6:30 PM','7:30 PM'],ev:'3/29',evLoc:'Alviso Youth Center',shootName:'3-Point Shootout',shoot:'6:25 PM',allStar:'7:15 PM',champ:'8:10 PM'}
+};
+function bracket4Cfg(){ for(var k in BRACKET4_CFG){ if(CT_BASE.indexOf(k)!==-1) return BRACKET4_CFG[k]; } return null; }
 var BRACKET6_CFG={
   'w35':{qfDate:'3/17',sfDate:'3/24',evDate:'3/31',qfTimes:['6:30 PM','7:30 PM'],sfTimes:['6:30 PM','7:30 PM'],qfLoc:'Muwekma Ohlone Middle School',sfLoc:'Muwekma Ohlone Middle School',evLoc:'Muwekma Ohlone Middle School',shootName:'3-Point Shootout',shootTime:'6:30 PM',allStarTime:'7:00 PM',champTime:'8:00 PM'},     // Winter 2027 · 35+ (9 teams: top 6, byes for #1-#2)
   '35':{qfDate:'12/2',sfDate:'12/9',evDate:'12/16',qfTimes:['7:00 PM','8:00 PM'],sfTimes:['7:00 PM','8:00 PM'],qfLoc:'Oak Grove Small Gym',sfLoc:'Oak Grove Small Gym',evLoc:'Muwekma Ohlone Middle School',shootName:'3-Point Shootout',shootTime:'6:30 PM',allStarTime:'7:00 PM',champTime:'8:00 PM'},
@@ -8670,6 +8677,8 @@ function renderFall2026Bracket(container){
   var is35=CT_BASE.indexOf('35-men-s-league')!==-1;
   var semiDate=is35?'12/9':'TBD', eventDate=is35?'12/16':'TBD';
   var bracketLoc=is35?'Oak Grove Small Gym':'TBD';
+  var b4=bracket4Cfg()||{sfLoc:bracketLoc,evLoc:bracketLoc,sfTimes:['TBD','TBD'],shootName:'3-Point Shootout',shoot:'TBD',allStar:'TBD',champ:'TBD'};
+  if(b4.sf){ semiDate=b4.sf; eventDate=b4.ev; }
   var html='<div style="font-family:\'Barlow Condensed\',sans-serif;font-size:22px;font-weight:900;color:#fff;letter-spacing:2px;margin-bottom:16px;border-bottom:2px solid #FF4500;padding-bottom:8px;">PLAYOFF BRACKET</div>';
   if(CT_BASE.indexOf('winter-2027/35-men-s-division')!==-1){ container.innerHTML=html+fallSixBracketHtml(BRACKET6_CFG['w35']); return; }   // 9 teams: top 6
   if(is35){ container.innerHTML=html+fall35BracketHtml(); return; }       // 35+: top 6, winners advance from the saved playoff games
@@ -8686,9 +8695,9 @@ function renderFall2026Bracket(container){
 
   html+='<div style="display:flex;flex-direction:column;gap:0;">';
   html+='<div style="font-family:\'Barlow Condensed\',sans-serif;font-size:11px;font-weight:700;color:#888;letter-spacing:2px;text-transform:uppercase;text-align:center;margin-bottom:4px;">SEMIFINALS · '+semiDate+'</div>';
-  html+='<div style="font-size:10px;color:#555;text-align:center;margin-bottom:12px;">📍 '+bracketLoc+'</div>';
-  html+=card([{seed:'#1',name:bracketSeedNames(4)[0]||'Seed 1',border:true},{seed:'#4',name:bracketSeedNames(4)[3]||'Seed 4'}],'TBD');
-  html+=card([{seed:'#2',name:bracketSeedNames(4)[1]||'Seed 2',border:true},{seed:'#3',name:bracketSeedNames(4)[2]||'Seed 3'}],'TBD');
+  html+='<div style="font-size:10px;color:#555;text-align:center;margin-bottom:12px;">📍 '+b4.sfLoc+'</div>';
+  html+=card([{seed:'#1',name:bracketSeedNames(4)[0]||'Seed 1',border:true},{seed:'#4',name:bracketSeedNames(4)[3]||'Seed 4'}],b4.sfTimes[0]);
+  html+=card([{seed:'#2',name:bracketSeedNames(4)[1]||'Seed 2',border:true},{seed:'#3',name:bracketSeedNames(4)[2]||'Seed 3'}],b4.sfTimes[1]);
   html+='</div>';
 
   html+='<div style="position:relative;width:40px;height:200px;flex-shrink:0;">';
@@ -8700,17 +8709,17 @@ function renderFall2026Bracket(container){
 
   html+='<div style="display:flex;flex-direction:column;gap:0;">';
   html+='<div style="font-family:\'Barlow Condensed\',sans-serif;font-size:11px;font-weight:700;color:#888;letter-spacing:2px;text-transform:uppercase;text-align:center;margin-bottom:4px;">'+eventDate+'</div>';
-  html+='<div style="font-size:10px;color:#555;text-align:center;margin-bottom:12px;">📍 '+bracketLoc+'</div>';
+  html+='<div style="font-size:10px;color:#555;text-align:center;margin-bottom:12px;">📍 '+b4.evLoc+'</div>';
   html+='<div style="background:#1e1e1e;border:1px solid #2a2a2a;border-radius:8px;overflow:hidden;width:190px;margin-bottom:12px;">';
-  html+='<div style="padding:10px 14px;font-size:13px;font-weight:700;color:#ddd;">🎯 3-Point Shootout</div>';
-  html+='<div style="font-size:10px;color:#555;text-align:center;padding:4px;background:#0d0d0d;letter-spacing:1px;">TBD</div></div>';
+  html+='<div style="padding:10px 14px;font-size:13px;font-weight:700;color:#ddd;">🎯 '+b4.shootName+'</div>';
+  html+='<div style="font-size:10px;color:#555;text-align:center;padding:4px;background:#0d0d0d;letter-spacing:1px;">'+b4.shoot+'</div></div>';
   html+='<div style="background:#1e1e1e;border:1px solid #2a2a2a;border-radius:8px;overflow:hidden;width:190px;margin-bottom:12px;">';
   html+='<div style="padding:10px 14px;font-size:13px;font-weight:700;color:#ddd;">⭐ All-Star Game</div>';
-  html+='<div style="font-size:10px;color:#555;text-align:center;padding:4px;background:#0d0d0d;letter-spacing:1px;">TBD</div></div>';
+  html+='<div style="font-size:10px;color:#555;text-align:center;padding:4px;background:#0d0d0d;letter-spacing:1px;">'+b4.allStar+'</div></div>';
   html+='<div style="background:linear-gradient(135deg,rgba(255,69,0,0.15),rgba(255,69,0,0.08));border:2px solid #FF4500;border-radius:12px;padding:16px 14px;text-align:center;width:190px;">'
     +'<div style="font-size:28px;margin-bottom:4px;">🏆</div>'
     +'<div style="font-family:\'Barlow Condensed\',sans-serif;font-size:20px;font-weight:900;color:#FF4500;letter-spacing:2px;">CHAMPIONSHIP</div>'
-    +'<div style="font-size:10px;color:#555;margin-top:6px;letter-spacing:1px;">TBD · WINNER: SEMI 1 vs SEMI 2</div></div>';
+    +'<div style="font-size:10px;color:#555;margin-top:6px;letter-spacing:1px;">'+b4.champ+' · WINNER: SEMI 1 vs SEMI 2</div></div>';
   html+='</div>';
 
   html+='</div></div>';
