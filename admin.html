@@ -377,7 +377,8 @@ nav{background:rgba(10,10,10,0.96);border-bottom:1px solid rgba(201,168,76,0.25)
     <button class="nav-tab" onclick="showPage('threept')">All-Star</button>
     <button class="nav-tab" onclick="showPage('standings')">Standings</button>
     <button class="nav-tab" onclick="showPage('games')">Games</button>
-    <button class="nav-tab" onclick="showPage('teams')">Teams &amp; Players</button>
+    <button class="nav-tab" onclick="showPage('teams')">Teams</button>
+    <button class="nav-tab" onclick="showPage('players')">Players</button>
     <button class="nav-tab" onclick="showPage('settings')">Settings</button>
     <button class="nav-tab" onclick="showPage('photos')">Photo Mode</button>
   </div>
@@ -731,7 +732,8 @@ BYE: Ohana, AIM
   <button class="mobile-tab" onclick="showPage('threept');closeMenu()">All-Star</button>
   <button class="mobile-tab" onclick="showPage('standings');closeMenu()">Standings</button>
   <button class="mobile-tab" onclick="showPage('games');closeMenu()">Games</button>
-  <button class="mobile-tab" onclick="showPage('teams');closeMenu()">Teams &amp; Players</button>
+  <button class="mobile-tab" onclick="showPage('teams');closeMenu()">Teams</button>
+  <button class="mobile-tab" onclick="showPage('players');closeMenu()">Players</button>
   <button class="mobile-tab" onclick="showPage('settings');closeMenu()">Settings</button>
   <button class="mobile-tab" onclick="showPage('photos');closeMenu()">Photo Mode</button>
 </div>
@@ -1362,14 +1364,10 @@ BYE: Ohana, AIM
   </div>
 </div>
 
-<!-- TEAMS & PLAYERS -->
+<!-- TEAMS and PLAYERS (two menu tabs that share this page) -->
 <div class="page" id="page-teams">
   <div style="margin-bottom:1.5rem;">
-    <h2 style="font-size:32px;font-weight:900;color:var(--white);">Teams & Players</h2>
-  </div>
-  <div class="sub-tabs">
-    <button class="sub-tab active" onclick="switchSubTab('teams')">Teams</button>
-    <button class="sub-tab" onclick="switchSubTab('players')">Players</button>
+    <h2 id="teams-page-title" style="font-size:32px;font-weight:900;color:var(--white);">Teams</h2>
   </div>
   <div class="sub-panel active" id="sub-teams">
     <input class="search-bar" id="team-search-input" placeholder="🔍 Search teams..." oninput="renderTeamsTab()"/>
@@ -8975,9 +8973,8 @@ function clearStandings(){
 
 // ── TEAM DETAIL ──
 function openTeamDetail(name){
-  // Navigate to Teams & Players tab, switch to Players sub-tab, filter by team
-  showPage('teams');
-  switchSubTab('players');
+  // Open the Players tab, filtered to this team
+  showPage('players');
   document.getElementById('player-search-input').value=name;
   renderPlayersTab();
   // Also scroll to top
@@ -9161,13 +9158,13 @@ function switchGameTab(gi,tab){
 
 // ── TEAMS TAB ──
 function switchSubTab(tab){
-  document.querySelectorAll('#page-teams .sub-tab').forEach(function(b,i){b.classList.toggle('active',['teams','players'][i]===tab);});
+  var title=document.getElementById('teams-page-title'); if(title) title.textContent=(tab==='players'?'Players':'Teams');
   document.getElementById('sub-teams').classList.toggle('active',tab==='teams');
   document.getElementById('sub-players').classList.toggle('active',tab==='players');
+  // Clear any team filter (a team's Roster link adds it again right after)
+  var b=document.getElementById('team-banner');if(b)b.remove();
+  document.getElementById('player-search-input').value='';
   if(tab==='teams'){
-    // Clear any team filter banner when switching to teams tab
-    var b=document.getElementById('team-banner');if(b)b.remove();
-    document.getElementById('player-search-input').value='';
     renderTeamsTab();
   } else {
     renderPlayersTab();
@@ -9880,9 +9877,10 @@ function showPage(p){
   document.querySelectorAll('.page').forEach(function(el){el.classList.remove('active');});
   document.querySelectorAll('.nav-tab').forEach(function(el){el.classList.remove('active');});
   document.querySelectorAll('.mobile-tab').forEach(function(el){el.classList.remove('active');});
-  document.getElementById('page-'+p).classList.add('active');
+  var sub=(p==='teams'||p==='players')?p:null;     // Teams and Players are two tabs on one page
+  document.getElementById('page-'+(sub?'teams':p)).classList.add('active');
   document.body.classList.toggle('on-track',p==='track');
-  var idx={setup:0,schedule:1,track:2,stream:3,threept:4,standings:5,games:6,teams:7,settings:8,photos:9,registrations:10}[p];
+  var idx={setup:0,schedule:1,track:2,stream:3,threept:4,standings:5,games:6,teams:7,players:8,settings:9,photos:10,registrations:11}[p];
   var tabs=document.querySelectorAll('.nav-tab');
   if(tabs[idx]) tabs[idx].classList.add('active');
   var mtabs=document.querySelectorAll('.mobile-tab');
@@ -9935,7 +9933,7 @@ function showPage(p){
   if(p==='standings') renderStandings();
   if(p==='schedule')  renderSchedule();
   if(p==='games')     renderGames();
-  if(p==='teams')     renderTeamsTab();
+  if(sub)            switchSubTab(sub);
   if(p==='settings')  renderSettings();
   if(p==='registrations') renderRegistrations();
   if(p==='settings' && typeof populateMergeDropdowns==='function') populateMergeDropdowns();
