@@ -1632,6 +1632,8 @@ function renderHome(){
 function renderHomeHero(){
   function esc(x){ return (x==null?'':String(x)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
   var t=document.getElementById('hh-title'), nx=document.getElementById('hh-next'), st=document.getElementById('hh-strip');
+  function niceDay(d){ var m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(d||''); if(!m) return d||'TBD';      // 1/13/2027 -> Wed, Jan 13
+    var dt=new Date(+m[3],+m[1]-1,+m[2]); return dt.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}); }
   if(!t||!nx||!st) return;
   var cur=(_ctList||[]).filter(function(e){ return e&&e.base===CT_BASE; })[0];
   t.textContent=cur?_divisionOf(cur):'League Stats';
@@ -1653,7 +1655,7 @@ function renderHomeHero(){
     nx.onclick=function(){ showTab('schedule'); };
     nx.innerHTML='<div class="hh-label">Next game</div>'
       +'<div class="hh-match"><div class="hh-team">'+esc(g.home)+'</div><div class="hh-vs">VS</div><div class="hh-team away">'+esc(g.away)+'</div></div>'
-      +'<div class="hh-when"><b>'+esc(g.date||'TBD')+'</b>'+(g.time?' · '+esc(g.time):'')+(g.location?' · '+esc(g.location):'')+'</div>';
+      +'<div class="hh-when"><b>'+esc(niceDay(g.date))+'</b>'+(g.time?' · '+esc(g.time):'')+(g.location?' · '+esc(g.location):'')+'</div>';
   } else {
     nx.onclick=function(){ showTab('schedule'); };
     nx.innerHTML='<div class="hh-label">'+(played?'Season complete':'Schedule')+'</div>'
