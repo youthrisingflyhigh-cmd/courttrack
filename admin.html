@@ -6040,7 +6040,7 @@ function finishGame(){
     // separate calendars (a brand new division's regular season games
     // played after Aug 19 are NOT playoff games just because that date
     // has passed in real time).
-    var isPlayoffGame=isAllStarGame || !!game.isPlayoff || (matchedWeek!==null && matchedWeek>=9) || (CT_BASE==='ct' && new Date() >= PLAYOFF_START_DATE);
+    var isPlayoffGame=isAllStarGame || !!game.isPlayoff || (CT_BASE==='ct' && matchedWeek!==null && matchedWeek>=9) || (CT_BASE==='ct' && new Date() >= PLAYOFF_START_DATE);   // week 9 = playoffs only in Summer 2026; Winter 35+ week 9 (3/10) is a regular week
     // Only create a brand-new standings row for a team that doesn't
     // already have one if this game actually counts toward the regular
     // season. Otherwise an excluded game (a playoff game, or an
@@ -6361,10 +6361,12 @@ function computeStandingsFromSchedule(){
   schedule.forEach(function(g){
     if(!g || g.status!=='final') return;
     if(g.isPlayoff) return;
-    if(g.round!=null && g.round>=9) return;
-    var gd = parseScheduleDate(g.date);
-    if(gd && gd.getTime() >= PLAYOFF_START_DATE.getTime()) return;
-    if(g.home && g.away && isKnownPlayoffPair(g.home,g.away)) return;
+    if(CT_BASE==='ct'){                      // these three cutoffs are Summer 2026 only (its week 9, its playoff date, its playoff matchups)
+      if(g.round!=null && g.round>=9) return;
+      var gd = parseScheduleDate(g.date);
+      if(gd && gd.getTime() >= PLAYOFF_START_DATE.getTime()) return;
+      if(g.home && g.away && isKnownPlayoffPair(g.home,g.away)) return;
+    }
     if(!g.home || !g.away) return;
     var hs=g.homeScore, as_=g.awayScore;
     if(hs==null || as_==null) return;
