@@ -190,6 +190,8 @@ tr.totals-row td.pts-cell{color:var(--orange);}
 .sgr-time{font-size:12px;color:var(--muted);min-width:60px;}
 .sgr-teams{flex:1;font-size:14px;font-weight:600;text-transform:uppercase;}
 .sgr-location{font-size:12px;color:var(--muted);}
+.sgr-refs{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#fff;background:rgba(196,132,32,0.14);border:1px solid rgba(196,132,32,0.55);border-radius:999px;padding:3px 10px;white-space:nowrap;}
+.sgr-refs b{font-size:10px;font-weight:800;letter-spacing:1.5px;color:#C48420;}
 .sgr-status{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;text-transform:uppercase;letter-spacing:1px;}
 .sgr-status.upcoming{background:rgba(59,130,246,0.15);color:#7ab8f5;}
 .sgr-status.final{background:rgba(34,197,94,0.1);color:var(--green);}
@@ -5420,7 +5422,7 @@ function renderSchedule(){
           +'<span class="sgr-date">'+g.date+'</span><span class="sgr-time">'+g.time+'</span>'
           +'<span class="sgr-teams"><span style="color:'+g.homeColor+';font-weight:700;">'+g.home+'</span> <span style="color:var(--muted);">vs</span> <span style="color:'+g.awayColor+';font-weight:700;">'+g.away+'</span></span>'
           +'<span class="sgr-location">📍 '+g.location+'</span>'
-          +(g.refs?'<span class="sgr-location">🦓 '+String(g.refs).replace(/</g,'&lt;')+'</span>':'')
+          +(g.refs?'<span class="sgr-refs"><b>🦓 REFS</b>'+String(g.refs).replace(/</g,'&lt;')+'</span>':'')
           +resultHtml
           +'<span class="sgr-status '+g.status+'">'+(isFinal?'Final':g.status==='live'?'Live':'Upcoming')+'</span>'
           +'<button onclick="editGame('+i+')" style="background:transparent;border:1px solid #333;border-radius:5px;color:var(--muted);padding:3px 8px;font-size:11px;cursor:pointer;font-family:\'Barlow\',sans-serif;">✏️ Edit</button>'
