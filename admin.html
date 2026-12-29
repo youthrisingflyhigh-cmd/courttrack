@@ -5420,6 +5420,7 @@ function renderSchedule(){
           +'<span class="sgr-date">'+g.date+'</span><span class="sgr-time">'+g.time+'</span>'
           +'<span class="sgr-teams"><span style="color:'+g.homeColor+';font-weight:700;">'+g.home+'</span> <span style="color:var(--muted);">vs</span> <span style="color:'+g.awayColor+';font-weight:700;">'+g.away+'</span></span>'
           +'<span class="sgr-location">📍 '+g.location+'</span>'
+          +(g.refs?'<span class="sgr-location">🦓 '+String(g.refs).replace(/</g,'&lt;')+'</span>':'')
           +resultHtml
           +'<span class="sgr-status '+g.status+'">'+(isFinal?'Final':g.status==='live'?'Live':'Upcoming')+'</span>'
           +'<button onclick="editGame('+i+')" style="background:transparent;border:1px solid #333;border-radius:5px;color:var(--muted);padding:3px 8px;font-size:11px;cursor:pointer;font-family:\'Barlow\',sans-serif;">✏️ Edit</button>'
@@ -5441,6 +5442,7 @@ function editGame(idx){
     +'<input type="date" id="eg-date-'+idx+'" value="'+ymd+'"/>'
     +'<input type="time" id="eg-time-'+idx+'" value="'+to24(g.time)+'"/>'
     +'<input type="text" id="eg-loc-'+idx+'" value="'+g.location+'" placeholder="Location" style="flex:1;min-width:120px;"/>'
+    +'<input type="text" id="eg-refs-'+idx+'" value="'+String(g.refs||'').replace(/"/g,'&quot;')+'" placeholder="Refs (e.g. Darwin & Paul)" style="flex:1;min-width:140px;"/>'
     +'<button class="btn btn-orange" style="padding:5px 12px;font-size:12px;" onclick="saveGame('+idx+')">Save</button>'
     +'<button class="btn-ghost" style="font-size:12px;padding:5px 10px;" onclick="renderSchedule()">Cancel</button>'
     +'</div>';
@@ -5453,6 +5455,7 @@ function saveGame(idx){
   if(dateVal){var d=new Date(dateVal+'T12:00:00');schedule[idx].date=d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});}
   if(timeVal){var p=timeVal.split(':');schedule[idx].time=fmt12(parseInt(p[0]),parseInt(p[1]));}
   if(locVal) schedule[idx].location=locVal;
+  var refsEl=document.getElementById('eg-refs-'+idx); if(refsEl){ var rv=refsEl.value.trim(); if(rv) schedule[idx].refs=rv; else delete schedule[idx].refs; }
   save(); renderSchedule();
 }
 

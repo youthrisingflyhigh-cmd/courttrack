@@ -2659,6 +2659,7 @@ function renderSchedule(){
           +'<span class="sgr-date">'+g.date+'</span><span class="sgr-time">'+g.time+'</span>'
           +'<span class="sgr-teams"><span style="color:var(--white);font-weight:700;">'+g.home+'</span> <span style="color:var(--muted);">vs</span> <span style="color:var(--white);font-weight:700;">'+g.away+'</span></span>'
           +'<span class="sgr-location">📍 '+g.location+'</span>'
+          +(g.refs?'<span class="sgr-location">🦓 '+String(g.refs).replace(/</g,'&lt;')+'</span>':'')
           +resultHtml
           +'<span class="sgr-status '+(isFinal?'final':'upcoming')+'">'+(isFinal?'Final':'Upcoming')+'</span></div>';
       }
