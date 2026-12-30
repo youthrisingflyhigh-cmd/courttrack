@@ -71,11 +71,12 @@ input{flex:1;padding:10px;background:var(--dark2);border:1px solid #3a3a3a;color
   <div class="row">
     <button class="btn small" onclick="toggleCourt()" id="bCourt">Full court</button>
     <button class="btn small" onclick="toggleD()" id="bD">Hide defense</button>
-    <button class="btn small" onclick="newPlay()">New play</button>
+    <button class="btn small" onclick="toggleFollow()" id="bF">D: Follows</button>
   </div>
   <div class="row">
     <button class="btn" onclick="savePlay()">💾 Save</button>
     <button class="btn" onclick="sharePlay()">🔗 Share</button>
+    <button class="btn" onclick="newPlay()">New</button>
   </div>
   <p class="muted" style="font-size:11px;text-align:center;margin-top:10px;">Plays save on this phone. Share sends a link anyone can open — no app or sign-in needed.</p>
 </div>
@@ -105,11 +106,15 @@ var START={o1:[250,345],o2:[425,235],o3:[75,235],o4:[330,115],o5:[170,115],x1:[2
 var P, cur=0, tool='move', hist=[], drag=null, playing=null;
 var svg=document.getElementById('court');
 
-function blankPlay(){ return {id:'p'+Date.now().toString(36),name:'',full:false,showD:true,steps:[{pos:JSON.parse(JSON.stringify(START)),ball:'o1',lines:[]}]}; }
+function blankPlay(){ return {id:'p'+Date.now().toString(36),name:'',full:false,showD:true,follow:true,steps:[{pos:JSON.parse(JSON.stringify(START)),ball:'o1',lines:[]}]}; }
 function el(tag,attrs,parent){ var e=document.createElementNS(NS,tag); for(var k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; }
 function snap(){ hist.push(JSON.stringify({P:P,cur:cur})); if(hist.length>60) hist.shift(); updateButtons(); }
 function undo(){ if(!hist.length) return; var h=JSON.parse(hist.pop()); P=h.P; cur=h.cur; render(); }
 function S(){ return P.steps[cur]; }
+// Auto defense: each X stays between his man (X1 on 1, X2 on 2…) and the basket
+function guard(o){ var dx=250-o[0], dy=52.5-o[1], d=Math.hypot(dx,dy)||1, g=Math.min(42,d*0.45); return [Math.round(o[0]+dx/d*g), Math.round(o[1]+dy/d*g)]; }
+function withD(pos){ if(!P.follow) return pos; var q={}; for(var k in pos) q[k]=pos[k]; IDS_O.forEach(function(id,i){ q[IDS_X[i]]=guard(pos[id]); }); return q; }
+function toggleFollow(){ snap(); if(P.follow){ P.steps.forEach(function(st){ var q=withD(st.pos); IDS_X.forEach(function(x){ st.pos[x]=q[x]; }); st.lines=st.lines.filter(function(l){ return true; }); }); } else { P.steps.forEach(function(st){ st.lines=st.lines.filter(function(l){ return !(l.from&&l.from[0]==='x'); }); }); } P.follow=!P.follow; flash(P.follow?'Defense follows the offense — each X stays with his man.':'Manual defense — drag the X\'s yourself.'); render(); }
 
 // ── COURT ──
 function drawHalf(g,flip){
@@ -171,7 +176,7 @@ function drawLine(g,ln,alpha){
 
 // ── RENDER ──
 function render(posOverride,ballAt,ghostLines){
-  var st=S(), pos=posOverride||st.pos, H=P.full?940:470;
+  var st=S(), pos=withD(posOverride||st.pos), H=P.full?940:470;
   svg.setAttribute('viewBox','0 0 500 '+H);
   while(svg.firstChild) svg.removeChild(svg.firstChild);
   var defs=el('defs',{},svg);
@@ -191,6 +196,7 @@ function render(posOverride,ballAt,ghostLines){
   document.getElementById('pname').value=P.name||'';
   document.getElementById('bCourt').textContent=P.full?'Half court':'Full court';
   document.getElementById('bD').textContent=P.showD?'Hide defense':'Show defense';
+  document.getElementById('bF').textContent=P.follow?'D: Follows':'D: Manual';
   updateButtons();
 }
 function updateButtons(){
@@ -208,7 +214,7 @@ function setTool(t){ tool=t; renderTools(); }
 // ── TOUCH / MOUSE ──
 function pt(e){ var p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; var q=p.matrixTransform(svg.getScreenCTM().inverse()); return [Math.round(q.x),Math.round(q.y)]; }
 function hitToken(p,onlyO){
-  var best=null, bd=34, ids=onlyO||!P.showD?IDS_O:IDS_O.concat(IDS_X);
+  var best=null, bd=34, ids=onlyO||!P.showD||P.follow?IDS_O:IDS_O.concat(IDS_X);
   ids.forEach(function(id){ var q=S().pos[id], d=Math.hypot(q[0]-p[0],q[1]-p[1]); if(d<bd){ bd=d; best=id; } });
   return best;
 }
@@ -318,7 +324,7 @@ function newPlay(){ if(!confirm('Start a new play? Unsaved changes to this one w
 function enc(o){ return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
 function dec(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; return JSON.parse(decodeURIComponent(escape(atob(s)))); }
 function sharePlay(){
-  var o={n:P.name,f:P.full?1:0,s:P.steps.map(function(st){ return {p:st.pos,b:st.ball,l:st.lines.map(function(l){ return [l.type,l.from,l.pts]; })}; })};
+  var o={n:P.name,f:P.full?1:0,d:P.follow?1:0,s:P.steps.map(function(st){ return {p:st.pos,b:st.ball,l:st.lines.map(function(l){ return [l.type,l.from,l.pts]; })}; })};
   var url=location.origin+location.pathname+'#p='+enc(o), title=(P.name||'A play')+' — SquadBox Playbook';
   if(navigator.share) navigator.share({title:title,url:url}).catch(function(){});
   else { try{ navigator.clipboard.writeText(url); flash('Link copied — paste it in your team chat.'); }catch(e){ prompt('Copy this link:',url); } }
@@ -334,7 +340,7 @@ function clean(o){ // never trust a shared link: rebuild the play from checked v
       return {pos:pos,ball:IDS_O.indexOf(st.ball)>=0?st.ball:null,lines:lines};
     });
     if(!steps.length) return null;
-    return {id:'p'+Date.now().toString(36),name:String(o.name||'').slice(0,40),full:full,showD:o.showD!==false,steps:steps};
+    return {id:'p'+Date.now().toString(36),name:String(o.name||'').slice(0,40),full:full,showD:o.showD!==false,follow:o.follow!==false,steps:steps};
   }catch(e){ return null; }
 }
 
@@ -342,7 +348,7 @@ function clean(o){ // never trust a shared link: rebuild the play from checked v
 P=blankPlay();
 if(/^#p=/.test(location.hash)){
   try{ var o=dec(location.hash.slice(3));
-    var c=clean({name:o.n,full:o.f,steps:(o.s||[]).map(function(st){ return {pos:st.p,ball:st.b,lines:(st.l||[]).map(function(l){ return {type:l[0],from:l[1],pts:l[2]}; })}; })});
+    var c=clean({name:o.n,full:o.f,follow:o.d!==0,steps:(o.s||[]).map(function(st){ return {pos:st.p,ball:st.b,lines:(st.l||[]).map(function(l){ return {type:l[0],from:l[1],pts:l[2]}; })}; })});
     if(c){ P=c; setTimeout(function(){ flash('Shared play loaded — tap Run play, or Save to keep it.'); },300); }
   }catch(e){}
   history.replaceState(null,'',location.pathname);
