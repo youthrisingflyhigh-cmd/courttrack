@@ -1427,6 +1427,11 @@ BYE: Ohana, AIM
     <div id="usage-box" style="padding:4px 2px;font-size:13px;color:var(--muted);">Loading…</div>
     <p style="font-size:11px;color:var(--muted);margin-top:8px;">Counts phones/browsers that opened SquadBox (player page). Anonymous — no names. Counting started Dec 29, 2026.</p>
   </div>
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header"><h3>🙋 League requests</h3><button class="btn btn-sm" onclick="loadInterest()">Refresh</button></div>
+    <div id="interest-box" style="padding:4px 2px;font-size:13px;color:var(--muted);">Loading…</div>
+    <p style="font-size:11px;color:var(--muted);margin-top:8px;">From "Get SquadBox for your league" in the app. Only admins can see these.</p>
+  </div>
   <div class="card" style="margin-bottom:1.5rem;border-color:#7c2d2d;">
     <div class="card-header"><h3>🛟 Data Tools</h3></div>
     <div class="card-body">
@@ -9900,6 +9905,20 @@ document.addEventListener('click', function(e){
 // ── APP USAGE (active users) ──
 function _usPad(n){ return (n<10?'0':'')+n; }
 function _usWeek(d){ var t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); var day=t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-day); var y=t.getUTCFullYear(); var w=Math.ceil(((t-Date.UTC(y,0,1))/86400000+1)/7); return y+'-W'+_usPad(w); }
+function loadInterest(){
+  var box=document.getElementById('interest-box'); if(!box||!db) return;
+  function e(x){ return (x==null?'':String(x)).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+  db.ref('interest').once('value').then(function(s){
+    var rows=[]; s.forEach(function(c){ rows.push(c.val()||{}); });
+    rows.sort(function(a,b){ return (b.t||0)-(a.t||0); });
+    if(!rows.length){ box.innerHTML='No requests yet.'; return; }
+    box.innerHTML='<div style="font-size:26px;font-weight:900;color:var(--white);">'+rows.length+' <span style="font-size:12px;font-weight:700;color:var(--muted);letter-spacing:1px;">REQUESTS</span></div>'
+      +rows.map(function(r){ return '<div style="border-top:1px solid #2a2a2a;padding:8px 0;"><b style="color:var(--white);">'+e(r.league)+'</b> · '+e(r.type)+' · '+e(r.size)+' teams'+(r.city?' · '+e(r.city):'')
+        +'<br>'+e(r.name)+' · <a href="mailto:'+e(r.email)+'" style="color:var(--orange);">'+e(r.email)+'</a> · '+(r.t?new Date(r.t).toLocaleDateString():'')
+        +(r.note?'<br><span style="color:var(--light);">'+e(r.note)+'</span>':'')+'</div>'; }).join('');
+  }).catch(function(err){ box.textContent='Could not load requests ('+(err&&err.message||err)+').'; });
+}
+
 function loadUsage(){
   var box=document.getElementById('usage-box'); if(!box||!db) return;
   box.textContent='Loading…';
@@ -9927,7 +9946,7 @@ function showPage(p){
   var sub=(p==='teams'||p==='players')?p:null;     // Teams and Players are two tabs on one page
   document.getElementById('page-'+(sub?'teams':p)).classList.add('active');
   document.body.classList.toggle('on-track',p==='track');
-  if(p==='settings'){ try{ loadUsage(); }catch(e){} }
+  if(p==='settings'){ try{ loadUsage(); loadInterest(); }catch(e){} }
   var idx={setup:0,schedule:1,track:2,stream:3,threept:4,standings:5,games:6,teams:7,players:8,settings:9,photos:10,registrations:11}[p];
   var tabs=document.querySelectorAll('.nav-tab');
   if(tabs[idx]) tabs[idx].classList.add('active');

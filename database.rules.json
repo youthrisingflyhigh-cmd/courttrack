@@ -112,6 +112,12 @@
           }
         }
       }
+    },
+    "interest": {
+      "$id": {
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 60 && newData.child('email').isString() && newData.child('email').val().length <= 100 && newData.child('league').isString() && newData.child('league').val().length > 0 && newData.child('league').val().length <= 100 && (!newData.child('note').exists() || newData.child('note').val().length <= 400) && newData.child('t').isNumber()"
+      }
     }
   }
 }
