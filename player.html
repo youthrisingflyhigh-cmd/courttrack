@@ -311,6 +311,11 @@ tr:hover td{background:rgba(255,255,255,0.025);}
 .sbx-box label{display:block;font-size:11px;font-weight:800;letter-spacing:1px;color:var(--light);text-transform:uppercase;margin:10px 0 4px;}
 .sbx-box input,.sbx-box select,.sbx-box textarea{width:100%;padding:10px;background:var(--dark2);border:1px solid #444;color:#fff;border-radius:8px;font-size:15px;box-sizing:border-box;font-family:inherit;}
 .sbx-row{display:flex;gap:10px;margin-top:16px;}
+.or-plan{width:100%;padding:13px;border-radius:10px;background:var(--orange);border:0;color:#fff;font-weight:800;font-size:15px;cursor:pointer;font-family:inherit;margin-bottom:4px;}
+.or-badge{display:inline-block;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;padding:3px 8px;border-radius:12px;background:rgba(255,92,0,.15);color:var(--orange);border:1px solid rgba(255,92,0,.4);margin-bottom:6px;}
+.or-badge.comm{background:rgba(34,197,94,.12);color:#4ade80;border-color:rgba(34,197,94,.4);}
+.or-rsvp{background:none;font-family:inherit;}
+.or-rsvp.on{background:var(--orange);color:#fff;border-color:var(--orange);}
 .sbx-row button{flex:1;padding:12px;border-radius:8px;font-weight:800;font-size:14px;cursor:pointer;border:1px solid #444;background:none;color:var(--light);}
 .sbx-row button.go{background:var(--orange);border-color:var(--orange);color:#fff;}
 
@@ -856,7 +861,7 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
 
 <div class="page" id="tab-openruns">
   <h2 style="font-size:28px;font-weight:900;color:var(--white);margin-bottom:4px;">Open Runs</h2>
-  <p style="font-size:13px;color:var(--muted);margin-bottom:1.5rem;">Open gyms and pickup runs from Southbay Hoops — open to the community, youth included.</p>
+  <p style="font-size:13px;color:var(--muted);margin-bottom:1rem;">SB Hoops open gyms are open to the community, youth included. Community runs are pickup games posted by hoopers and reviewed by the league.</p>
   <div id="openruns-list"><div style="color:var(--muted);font-size:13px;">Loading…</div></div>
 </div>
 
@@ -870,6 +875,7 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
 <!-- ── FIREBASE + JS ── -->
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script>
 var db;
 try {
@@ -3983,41 +3989,103 @@ function venueCardHtml(v){
     +'</div>'
   +'</div>';
 }
-// ── OPEN RUNS ── open gyms / pickup runs, league-wide, saved by admins at ctIndex/openRuns
-var _openRuns=[];
+// ── OPEN RUNS ──
+// SB Hoops open gyms + community runs (park meetups) people submit. Everything shown is saved by admins at ctIndex/openRuns.
+// Submissions and "I'm in" taps go to the separate squadbox-trials database, never the league's.
+var _openRuns=[], _rsvps={}, _rsvpUid=null, _orOpened=0;
+function _tdb(){ try{ return firebase.app().database('https://squadbox-trials.firebaseio.com'); }catch(e){ return null; } }
 db.ref('ctIndex/openRuns').on('value',function(s){
   var v=s.val(); _openRuns=(v?(Array.isArray(v)?v:Object.values(v)):[]).filter(function(x){ return x&&(x.title||x.location); });
   if(currentTab==='openruns') renderOpenRuns();
 },function(){ _openRuns=[]; if(currentTab==='openruns') renderOpenRuns(); });
+(function(){ var t=_tdb(); if(t) t.ref('rsvps').on('value',function(s){ _rsvps=s.val()||{}; if(currentTab==='openruns') renderOpenRuns(); },function(){}); })();
+try{ firebase.auth().onAuthStateChanged(function(u){ _rsvpUid=u?u.uid:null; if(currentTab==='openruns') renderOpenRuns(); }); }catch(e){}
 function _orTime(t){ if(!t) return ''; var m=/^(\d{1,2}):(\d{2})$/.exec(t); if(!m) return t; var h=+m[1], ap=h>=12?'pm':'am'; h=h%12||12; return h+(m[2]==='00'?'':':'+m[2])+ap; }
 function _orToday(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function _orKey(r){ return String(r.id||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,40); }
 function openRunCardHtml(r){
-  var when='';
+  var when='', comm=r.kind==='community', key=_orKey(r);
   if(r.date){ var d=new Date(r.date+'T12:00:00'); when=d.toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'}); }
   else if(r.day) when='Every '+r.day;
   var time=(r.start?_orTime(r.start):'')+(r.end?'–'+_orTime(r.end):'');
   var maps='https://maps.google.com/?q='+encodeURIComponent((r.address&&String(r.address).trim())||((r.location||'')+', San Jose, CA'));
+  var going=key&&_rsvps[key]?Object.keys(_rsvps[key]).length:0, mine=key&&_rsvpUid&&_rsvps[key]&&_rsvps[key][_rsvpUid];
   return '<div class="location-card">'
-    +'<div class="loc-icon">🏀</div>'
-    +'<div class="loc-info">'
+    +'<div class="loc-icon">'+(comm?'🌳':'🏀')+'</div>'
+    +'<div class="loc-info" style="flex:1;">'
+      +'<div class="or-badge'+(comm?' comm':'')+'">'+(comm?'Community run':'SB Hoops open gym')+'</div>'
       +'<div class="loc-name">'+gdEsc(r.title||r.location)+'</div>'
       +((when||time)?'<div class="loc-meta" style="color:var(--white);font-weight:700;">'+gdEsc(when)+(when&&time?' · ':'')+gdEsc(time)+'</div>':'')
       +(r.location?'<div class="loc-meta">📍 '+gdEsc(r.location)+(r.address?' — '+gdEsc(r.address):'')+'</div>':'')
       +((r.who||r.cost)?'<div class="loc-meta">'+gdEsc(r.who||'')+(r.who&&r.cost?' · ':'')+gdEsc(r.cost||'')+'</div>':'')
       +(r.notes?'<div class="loc-meta" style="font-style:italic;">'+gdEsc(r.notes)+'</div>':'')
-      +(r.location||r.address?'<a class="loc-map-btn" href="'+gdEsc(maps)+'" target="_blank" rel="noopener">🗺 Open in Maps</a>':'')
+      +(comm?'<div class="loc-meta" style="font-size:11px;">Posted by '+gdEsc(r.by||'a hooper')+' · not organized by Southbay Hoops. Play at your own risk.</div>':'')
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">'
+        +(r.location||r.address?'<a class="loc-map-btn" href="'+gdEsc(maps)+'" target="_blank" rel="noopener">🗺 Open in Maps</a>':'')
+        +(key?'<button class="loc-map-btn or-rsvp'+(mine?' on':'')+'" onclick="toggleRsvp(\''+key+'\')">'+(mine?'✓ You\'re in':'🙋 I\'m in')+(going?' · '+going+' going':'')+'</button>':'')
+      +'</div>'
     +'</div>'
   +'</div>';
 }
 function renderOpenRuns(){
   var el=document.getElementById('openruns-list'); if(!el) return;
   var today=_orToday();
-  var dated=_openRuns.filter(function(r){ return r.date && r.date>=today; }).sort(function(a,b){ return (a.date+(a.start||'')).localeCompare(b.date+(b.start||'')); });
-  var weekly=_openRuns.filter(function(r){ return !r.date; });
-  var html='';
-  if(dated.length) html+='<div class="loc-tier-title">Coming up</div>'+dated.map(openRunCardHtml).join('');
-  if(weekly.length) html+='<div class="loc-tier-title">Weekly runs</div>'+weekly.map(openRunCardHtml).join('');
-  el.innerHTML=html||'<div style="color:var(--muted);font-size:13px;font-style:italic;padding:8px 0;">No open runs posted right now. Check back soon, or follow <a href="https://instagram.com/southbay.hoops" target="_blank" rel="noopener" style="color:var(--orange);">@southbay.hoops</a> for the next one.</div>';
+  var up=function(r){ return !r.date || r.date>=today; };
+  var sortR=function(a,b){ return ((a.date||'9')+(a.start||'')).localeCompare((b.date||'9')+(b.start||'')); };
+  var sb=_openRuns.filter(function(r){ return r.kind!=='community' && up(r); }).sort(sortR);
+  var comm=_openRuns.filter(function(r){ return r.kind==='community' && up(r); }).sort(sortR);
+  var html='<button class="or-plan" onclick="openPlanRun()">＋ Plan a run</button>';
+  html+='<div class="loc-tier-title">SB Hoops open gyms</div>'+(sb.length?sb.map(openRunCardHtml).join(''):'<div style="color:var(--muted);font-size:13px;font-style:italic;padding:4px 0 8px;">No open gyms posted right now — follow <a href="https://instagram.com/southbay.hoops" target="_blank" rel="noopener" style="color:var(--orange);">@southbay.hoops</a> for the next one.</div>');
+  html+='<div class="loc-tier-title">Community runs</div>'+(comm.length?comm.map(openRunCardHtml).join(''):'<div style="color:var(--muted);font-size:13px;font-style:italic;padding:4px 0 8px;">No community runs yet. Got a park run? Tap <b>Plan a run</b> to post it.</div>');
+  el.innerHTML=html;
+}
+function toggleRsvp(key){
+  var t=_tdb(); if(!t||!key) return;
+  function go(uid){
+    var ref=t.ref('rsvps/'+key+'/'+uid), on=_rsvps[key]&&_rsvps[key][uid];
+    (on?ref.remove():ref.set(true)).catch(function(){ alert('Couldn\'t save that. Try again.'); });
+  }
+  try{
+    var u=firebase.auth().currentUser;
+    if(u) go(u.uid); else firebase.auth().signInAnonymously().then(function(c){ _rsvpUid=c.user.uid; go(c.user.uid); }).catch(function(){ alert('Couldn\'t save that. Try again.'); });
+  }catch(e){}
+}
+function openPlanRun(){
+  if(document.getElementById('sbx-ov')) return;
+  _orOpened=Date.now();
+  var o=document.createElement('div'); o.className='sbx-ov'; o.id='sbx-ov';
+  o.onclick=function(e){ if(e.target===o) o.remove(); };
+  o.innerHTML='<div class="sbx-box"><h3>Plan a run</h3>'
+    +'<p>Post a pickup run or park meetup. We review every run before it shows up in the app.</p>'
+    +'<label>Park or court</label><input id="pr-park" maxlength="100" placeholder="e.g. Watson Park courts">'
+    +'<label>Address (optional)</label><input id="pr-address" maxlength="150">'
+    +'<label>Date</label><input id="pr-date" type="date">'
+    +'<div style="display:flex;gap:10px;"><div style="flex:1;"><label>Start</label><input id="pr-start" type="time"></div><div style="flex:1;"><label>End</label><input id="pr-end" type="time"></div></div>'
+    +'<label>Type of run</label><select id="pr-type"><option>Full court 5v5</option><option>Half court 3v3</option><option>Shootaround</option><option>Whatever shows up</option></select>'
+    +'<label>Level</label><select id="pr-level"><option>All levels</option><option>Casual</option><option>Competitive</option></select>'
+    +'<label>Your first name</label><input id="pr-name" maxlength="40" autocomplete="given-name">'
+    +'<label>Email or Instagram (only admins see this)</label><input id="pr-contact" maxlength="100">'
+    +'<label>Anything else? (optional)</label><textarea id="pr-notes" rows="2" maxlength="300"></textarea>'
+    +'<input id="pr-web" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">'
+    +'<label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-weight:600;font-size:12px;color:var(--muted);margin-top:12px;"><input id="pr-ok" type="checkbox" style="width:auto;margin-top:2px;"> I\'m 18+, and this run is at a public park or court. Community runs are for adults.</label>'
+    +'<p style="font-size:11px;margin:8px 0 0;">See our <a href="privacy.html" style="color:#FF5C00;">privacy policy</a>.</p>'
+    +'<div id="pr-msg" style="font-size:13px;margin-top:8px;color:#ef4444;"></div>'
+    +'<div class="sbx-row"><button onclick="document.getElementById(\'sbx-ov\').remove()">Cancel</button><button class="go" id="pr-send" onclick="sendPlanRun()">Submit run</button></div></div>';
+  document.body.appendChild(o);
+}
+function sendPlanRun(){
+  function v(id){ var e=document.getElementById(id); return e?(e.value||'').trim():''; }
+  var m=document.getElementById('pr-msg');
+  var d={park:v('pr-park'),address:v('pr-address'),date:v('pr-date'),start:v('pr-start'),end:v('pr-end'),type:v('pr-type'),level:v('pr-level'),name:v('pr-name'),contact:v('pr-contact'),notes:v('pr-notes'),t:Date.now()};
+  if(!d.park||!d.date||!d.start||!d.name||!d.contact){ m.textContent='Add the park, date, start time, your name and a way to reach you.'; return; }
+  if(d.date<_orToday()){ m.textContent='Pick a date that hasn\'t passed.'; return; }
+  if(!document.getElementById('pr-ok').checked){ m.textContent='Please confirm you\'re 18+ and it\'s at a public park or court.'; return; }
+  Object.keys(d).forEach(function(k){ if(d[k]==='') delete d[k]; });
+  var done=function(){ document.querySelector('#sbx-ov .sbx-box').innerHTML='<h3>Run submitted 🙌</h3><p>Thanks, '+gdEsc(d.name)+'! We\'ll review it and post it in Open Runs soon.</p><div class="sbx-row"><button class="go" onclick="document.getElementById(\'sbx-ov\').remove()">Done</button></div>'; };
+  var hp=document.getElementById('pr-web'); if((hp&&hp.value)||Date.now()-_orOpened<3000){ done(); return; } // bots: drop silently
+  var t=_tdb(); if(!t){ m.textContent='Couldn\'t connect. Try again.'; return; }
+  var b=document.getElementById('pr-send'); b.disabled=true; b.textContent='Sending…';
+  t.ref('runSubmissions').push(d).then(done).catch(function(){ b.disabled=false; b.textContent='Submit run'; m.textContent='Couldn\'t send. Please try again.'; });
 }
 function renderLocations(){
   var el=document.getElementById('locations-list');

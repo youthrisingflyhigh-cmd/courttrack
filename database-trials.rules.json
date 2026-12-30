@@ -57,6 +57,58 @@
         ".write": "!data.exists() && newData.exists()",
         ".validate": "newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 60 && newData.child('email').isString() && newData.child('email').val().length <= 100 && newData.child('league').isString() && newData.child('league').val().length > 0 && newData.child('league').val().length <= 100 && (!newData.child('note').exists() || newData.child('note').val().length <= 400) && newData.child('t').isNumber()"
       }
+    },
+    "runSubmissions": {
+      "$id": {
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['park','date','start','name','contact','t'])",
+        "park": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
+        },
+        "address": {
+          ".validate": "newData.isString() && newData.val().length <= 150"
+        },
+        "date": {
+          ".validate": "newData.isString() && newData.val().length === 10"
+        },
+        "start": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 5"
+        },
+        "end": {
+          ".validate": "newData.isString() && newData.val().length <= 5"
+        },
+        "type": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "level": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+        },
+        "contact": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100"
+        },
+        "notes": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "rsvps": {
+      ".read": true,
+      "$run": {
+        ".validate": "$run.length <= 40",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.val() === true"
+        }
+      }
     }
   }
 }

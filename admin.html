@@ -1667,6 +1667,7 @@ BYE: Ohana, AIM
     <div class="card-body">
       <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Open gyms and pickup runs, shown on the player <b>Open Runs</b> tab in every division. Add a date for a one-time run (it disappears after that day), or pick a day for a weekly run.</p>
       <div class="input-row">
+        <select id="or-kind" style="flex:1;"><option value="sb">SB Hoops open gym</option><option value="community">Community run</option></select>
         <input type="text" id="or-title" placeholder="Title (e.g. Wednesday Open Gym)" style="flex:2;"/>
         <input type="text" id="or-location" list="or-venues" placeholder="Location" style="flex:2;"/>
         <datalist id="or-venues"></datalist>
@@ -1685,6 +1686,8 @@ BYE: Ohana, AIM
         <button class="btn btn-orange" onclick="addOpenRun()">+ Add</button>
       </div>
       <div id="open-runs-admin"></div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin:18px 0 6px;">Run requests from players <button class="btn btn-sm" style="margin-left:8px;" onclick="loadRunRequests()">Refresh</button></div>
+      <div id="run-requests-admin"><div class="empty-state">Loading…</div></div>
     </div>
   </div>
   <div class="card" style="margin-bottom:1.5rem;">
@@ -10002,7 +10005,7 @@ function showPage(p){
   var sub=(p==='teams'||p==='players')?p:null;     // Teams and Players are two tabs on one page
   document.getElementById('page-'+(sub?'teams':p)).classList.add('active');
   document.body.classList.toggle('on-track',p==='track');
-  if(p==='settings'){ try{ loadUsage(); loadTrials(); loadInterest(); }catch(e){} }
+  if(p==='settings'){ try{ loadUsage(); loadTrials(); loadInterest(); loadRunRequests(); }catch(e){} }
   var idx={setup:0,schedule:1,track:2,stream:3,threept:4,standings:5,games:6,teams:7,players:8,settings:9,photos:10,registrations:11}[p];
   var tabs=document.querySelectorAll('.nav-tab');
   if(tabs[idx]) tabs[idx].classList.add('active');
@@ -10164,10 +10167,36 @@ function loadOpenRuns(){
   }).catch(function(){ renderOpenRunsAdmin(); });
 }
 loadOpenRuns();
+var TDB=null; try{ TDB=firebase.app().database('https://squadbox-trials.firebaseio.com'); }catch(e){}
+var runRequests=[], runRsvps={};
+if(TDB) TDB.ref('rsvps').on('value',function(s){ runRsvps=s.val()||{}; renderOpenRunsAdmin(); },function(){});
+function loadRunRequests(){
+  var el=document.getElementById('run-requests-admin'); if(!el||!TDB) return;
+  TDB.ref('runSubmissions').once('value').then(function(s){ runRequests=[]; s.forEach(function(c){ var v=c.val()||{}; v._k=c.key; runRequests.push(v); }); runRequests.sort(function(a,b){ return (a.date||'').localeCompare(b.date||''); }); renderRunRequests(); })
+    .catch(function(err){ el.innerHTML='<div class="empty-state">Could not load requests ('+_dpEsc(err&&err.message||err)+')</div>'; });
+}
+function renderRunRequests(){
+  var el=document.getElementById('run-requests-admin'); if(!el) return;
+  el.innerHTML=runRequests.length?'<div style="display:flex;flex-direction:column;gap:6px;">'+runRequests.map(function(r,i){
+    return '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--dark3);border-radius:8px;border:1px solid #2a2a2a;flex-wrap:wrap;">'
+      +'<span style="font-size:16px;">🌳</span><div style="flex:1;min-width:200px;"><div style="font-size:14px;font-weight:600;color:var(--white);">'+_dpEsc(r.park)+' — '+_dpEsc(r.date)+' '+_dpEsc(r.start||'')+(r.end?'–'+_dpEsc(r.end):'')+'</div>'
+      +'<div style="font-size:11px;color:var(--muted);">'+_dpEsc(r.type||'')+' · '+_dpEsc(r.level||'')+(r.address?' · '+_dpEsc(r.address):'')+'</div>'
+      +'<div style="font-size:11px;color:var(--muted);">From '+_dpEsc(r.name)+' · '+_dpEsc(r.contact)+(r.notes?' · “'+_dpEsc(r.notes)+'”':'')+'</div></div>'
+      +'<button class="btn btn-orange" onclick="approveRunRequest('+i+')">✓ Approve</button><button class="btn-red" onclick="deleteRunRequest('+i+')">🗑</button></div>';
+  }).join('')+'</div>':'<div class="empty-state">No run requests right now</div>';
+}
+function approveRunRequest(i){
+  var r=runRequests[i]; if(!r||!TDB) return;
+  var run={id:'c'+String(r._k).replace(/[^A-Za-z0-9_-]/g,'').slice(-20),kind:'community',title:(r.type&&r.type!=='Whatever shows up'?r.type:'Pickup run')+' at '+r.park,location:r.park,address:r.address||'',date:r.date,start:r.start||'',end:r.end||'',who:'Adults 18+ · '+(r.level||'All levels'),cost:'Free',notes:r.notes||'',by:r.name};
+  Object.keys(run).forEach(function(k){ if(run[k]==='') delete run[k]; });
+  openRuns.push(run); saveOpenRuns(); renderOpenRunsAdmin();
+  TDB.ref('runSubmissions/'+r._k).remove().then(loadRunRequests).catch(function(){});
+}
+function deleteRunRequest(i){ var r=runRequests[i]; if(!r||!TDB) return; if(!confirm('Delete this run request from '+(r.name||'a player')+'?')) return; TDB.ref('runSubmissions/'+r._k).remove().then(loadRunRequests).catch(function(e){ alert('Could not delete ('+(e&&e.message||e)+')'); }); }
 function saveOpenRuns(){ fbSet('ctIndex/openRuns',openRuns); }
 function addOpenRun(){
   function v(id){ return (document.getElementById(id).value||'').trim(); }
-  var r={title:v('or-title'),location:v('or-location'),address:v('or-address'),date:v('or-date'),day:v('or-day'),start:v('or-start'),end:v('or-end'),who:v('or-who'),cost:v('or-cost'),notes:v('or-notes')};
+  var r={id:'r'+Date.now().toString(36),kind:document.getElementById('or-kind').value==='community'?'community':'',title:v('or-title'),location:v('or-location'),address:v('or-address'),date:v('or-date'),day:v('or-day'),start:v('or-start'),end:v('or-end'),who:v('or-who'),cost:v('or-cost'),notes:v('or-notes')};
   if(!r.location){ alert('Add a location.'); return; }
   if(!r.date&&!r.day){ alert('Pick a date, or a day for a weekly run.'); return; }
   if(r.date) r.day='';
@@ -10185,7 +10214,7 @@ function renderOpenRunsAdmin(){
   el.innerHTML=openRuns.length?'<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;">'+openRuns.map(function(r,i){
     var past=r.date&&r.date<today;
     return '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--dark3);border-radius:8px;border:1px solid #2a2a2a;'+(past?'opacity:.5;':'')+'">'
-      +'<span style="font-size:16px;">🏀</span><div style="flex:1;"><div style="font-size:14px;font-weight:600;color:var(--white);">'+_dpEsc(r.title||'')+(past?' <span style="font-size:11px;color:var(--muted);">(past — hidden from players)</span>':'')+'</div>'
+      +'<span style="font-size:16px;">'+(r.kind==='community'?'🌳':'🏀')+'</span><div style="flex:1;"><div style="font-size:14px;font-weight:600;color:var(--white);">'+_dpEsc(r.title||'')+(r.id&&runRsvps[r.id]?' <span style="font-size:11px;color:var(--orange);">🙋 '+Object.keys(runRsvps[r.id]).length+' going</span>':'')+(past?' <span style="font-size:11px;color:var(--muted);">(past — hidden from players)</span>':'')+'</div>'
       +'<div style="font-size:11px;color:var(--muted);">'+_dpEsc(r.date||('Every '+(r.day||'')))+(r.start?' · '+_dpEsc(r.start)+(r.end?'–'+_dpEsc(r.end):''):'')+' · '+_dpEsc(r.location||'')+(r.who?' · '+_dpEsc(r.who):'')+(r.cost?' · '+_dpEsc(r.cost):'')+'</div></div>'
       +'<button class="btn-red" onclick="deleteOpenRun('+i+')">🗑 Remove</button></div>';
   }).join('')+'</div>':'<div class="empty-state">No open runs yet</div>';
