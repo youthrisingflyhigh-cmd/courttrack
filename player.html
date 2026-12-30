@@ -596,6 +596,7 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
   <button class="mobile-tab" id="mnav-past" style="display:none;" onclick="showTab('pastseasons');closeMenu()">Past Seasons</button>
   <a class="mobile-tab" href="try.html" style="text-decoration:none;">Try SquadBox free</a>
   <button class="mobile-tab" onclick="closeMenu();openSbxInterest()">Get SquadBox for your league</button>
+  <a class="mobile-tab" href="privacy.html" style="text-decoration:none;color:var(--muted,#8a8a8a);">Privacy policy</a>
 </div>
 
 <!-- App bottom tab bar (phones) -->
@@ -4559,6 +4560,7 @@ function openSbxInterest(){
     +'<label>City</label><input id="sbx-city" maxlength="60">'
     +'<label>Anything else? (optional)</label><textarea id="sbx-note" rows="2" maxlength="400"></textarea>'
     +'<input id="sbx-web" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">'
+    +'<p style="font-size:11px;color:#8a8a8a;margin:8px 0 0;">See our <a href="privacy.html" style="color:#FF5C00;">privacy policy</a>.</p>'
     +'<div id="sbx-msg" style="font-size:13px;margin-top:8px;color:#ef4444;"></div>'
     +'<div class="sbx-row"><button onclick="document.getElementById(\'sbx-ov\').remove()">Cancel</button><button class="go" id="sbx-send" onclick="sendSbxInterest()">Send request</button></div></div>';
   document.body.appendChild(o);
