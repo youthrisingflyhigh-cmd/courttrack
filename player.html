@@ -4567,7 +4567,7 @@ function sendSbxInterest(){
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)){ m.textContent='Please add a valid email.'; return; }
   try{ if(localStorage.getItem('sb_interest_sent')){ m.style.color='var(--green)'; m.textContent='Thanks — we already have your request.'; return; } }catch(e){}
   var b=document.getElementById('sbx-send'); b.disabled=true; b.textContent='Sending…';
-  firebase.database().ref('interest').push(d).then(function(){
+  firebase.app().database('https://squadbox-trials.firebaseio.com').ref('interest').push(d).then(function(){
     try{ localStorage.setItem('sb_interest_sent','1'); }catch(e){}
     document.querySelector('#sbx-ov .sbx-box').innerHTML='<h3>Thanks! 🙌</h3><p>We got your request for <b style="color:#fff;">'+d.league.replace(/</g,'&lt;')+'</b>. We\'ll email you when SquadBox opens to more leagues.</p><div class="sbx-row"><button class="go" onclick="document.getElementById(\'sbx-ov\').remove()">Done</button></div>';
   }).catch(function(){ b.disabled=false; b.textContent='Send request'; m.textContent='Couldn\'t send. Please try again.'; });

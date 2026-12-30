@@ -9914,7 +9914,7 @@ function loadTrials(){
   var box=document.getElementById('trials-box'); if(!box||!db) return;
   function e(x){ return (x==null?'':String(x)).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
   function ago(t){ if(!t) return ''; var m=Math.round((Date.now()-t)/60000); return m<60?m+'m ago':m<1440?Math.round(m/60)+'h ago':Math.round(m/1440)+'d ago'; }
-  db.ref('trials').once('value').then(function(s){
+  firebase.app().database('https://squadbox-trials.firebaseio.com').ref('trials').once('value').then(function(s){
     var rows=[]; s.forEach(function(c){ rows.push(c.val()||{}); });
     rows.sort(function(a,b){ return (b.t||0)-(a.t||0); });
     if(!rows.length){ box.innerHTML='No trial sign-ups yet.'; return; }
@@ -9931,7 +9931,7 @@ function loadTrials(){
 function loadInterest(){
   var box=document.getElementById('interest-box'); if(!box||!db) return;
   function e(x){ return (x==null?'':String(x)).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
-  db.ref('interest').once('value').then(function(s){
+  firebase.app().database('https://squadbox-trials.firebaseio.com').ref('interest').once('value').then(function(s){
     var rows=[]; s.forEach(function(c){ rows.push(c.val()||{}); });
     rows.sort(function(a,b){ return (b.t||0)-(a.t||0); });
     if(!rows.length){ box.innerHTML='No requests yet.'; return; }

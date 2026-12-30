@@ -117,7 +117,7 @@ try{
     messagingSenderId:"559684754695",
     appId:"1:559684754695:web:0d8b12f3519329d8fc79a2"
   });
-  db=firebase.database();
+  db=firebase.app().database('https://squadbox-trials.firebaseio.com'); // separate from the league's database
 }catch(e){}
 
 var KEY='sbtry_v1', TTL=24*3600*1000, MAX_GAMES=3;
