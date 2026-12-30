@@ -9921,7 +9921,8 @@ function loadTrials(){
     var used=rows.filter(function(r){ return (r.games||0)>0; }).length, fin=rows.filter(function(r){ return (r.finished||0)>0; }).length;
     var stat=function(n,l){ return '<div style="background:var(--dark3);border:1px solid #333;border-radius:8px;padding:10px 14px;"><div style="font-size:26px;font-weight:900;color:var(--white);">'+n+'</div><div style="font-size:11px;font-weight:700;letter-spacing:1px;">'+l+'</div></div>'; };
     box.innerHTML='<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;">'+stat(rows.length,'SIGNED UP')+stat(used,'STARTED A GAME')+stat(fin,'FINISHED A GAME')+'</div>'
-      +rows.map(function(r){ return '<div style="border-top:1px solid #2a2a2a;padding:8px 0;"><b style="color:var(--white);">'+e(r.league)+'</b> · '+e(r.type||'')
+      +(function(){ var c={}; rows.forEach(function(r){ var k=r.sport||'basketball'; c[k]=(c[k]||0)+1; }); return '<div style="font-size:12px;margin-bottom:10px;">By sport: '+Object.keys(c).sort(function(a,b){ return c[b]-c[a]; }).map(function(k){ return '<b style="color:var(--white);">'+k+'</b> '+c[k]; }).join(' · ')+'</div>'; })()
+      +rows.map(function(r){ return '<div style="border-top:1px solid #2a2a2a;padding:8px 0;"><b style="color:var(--white);">'+e(r.league)+'</b> · '+e(r.type||'')+' · '+e(({basketball:'🏀 Basketball',baseball:'⚾ Baseball/Softball',soccer:'⚽ Soccer',football:'🏈 Football',hockey:'🏒 Hockey'})[r.sport||'basketball']||r.sport)
         +'<br>'+e(r.name)+' · <a href="mailto:'+e(r.email)+'" style="color:var(--orange);">'+e(r.email)+'</a>'
         +'<br><span style="color:var(--light);">'+(r.games||0)+' games · '+(r.finished||0)+' finished · '+(r.events||0)+' stats entered</span> · signed up '+(r.t?new Date(r.t).toLocaleDateString():'')+' · last active '+ago(r.lastActive)+'</div>'; }).join('');
   }).catch(function(err){ box.textContent='Could not load trials ('+(err&&err.message||err)+').'; });

@@ -140,11 +140,12 @@ function timerBar(){ return '<div class="timer"><span>Trial data deletes in <b>'
 // ── START / SIGN-UP ──
 function renderStart(){
   app('<h1>Try SquadBox free</h1>'
-   +'<p class="muted">Add your two teams, keep score of a game from your phone, and get a full box score with player stats — the same tools Southbay Hoops uses every game night.</p>'
-   +'<div class="card"><div style="font-size:13px;line-height:1.7;">✅ Your own teams and players<br>✅ Live scoring, clock and fouls<br>✅ Box score and player stats<br>⏳ Trial: 2 teams, 3 games, saved on this phone for 24 hours</div></div>'
+   +'<p class="muted">Pick your sport, add your two teams, keep score from your phone, and get a full box score with player stats — the same tools Southbay Hoops uses every game night.</p>'
+   +'<div class="card"><div style="font-size:13px;line-height:1.7;">✅ Your own teams and players<br>✅ Basketball, baseball/softball, soccer, football and hockey<br>✅ Live scoring and play-by-play<br>✅ Box score and player stats<br>⏳ Trial: 2 teams, 3 games, saved on this phone for 24 hours</div></div>'
    +'<div class="card"><h2>Start your trial</h2>'
    +'<label>Your name</label><input id="su-name" maxlength="60" autocomplete="name">'
    +'<label>Email</label><input id="su-email" type="email" maxlength="100" autocomplete="email">'
+   +'<label>Sport</label><select id="su-sport">'+SPORT_ORDER.map(function(k){ return '<option value="'+k+'">'+SPORTS[k].icon+' '+SPORTS[k].name+'</option>'; }).join('')+'</select>'
    +'<label>League or team name</label><input id="su-league" maxlength="100">'
    +'<label>Type</label><select id="su-type"><option>Adult league</option><option>Adult team</option><option>AAU / club team</option><option>High school team</option><option>Rec / city league</option><option>Other</option></select>'
    +'<div class="err" id="su-err"></div>'
@@ -153,17 +154,17 @@ function renderStart(){
 }
 function signup(){
   function v(id){ return (document.getElementById(id).value||'').trim(); }
-  var d={name:v('su-name'),email:v('su-email'),league:v('su-league'),type:v('su-type'),source:'trial',t:Date.now()};
+  var d={name:v('su-name'),email:v('su-email'),league:v('su-league'),type:v('su-type'),sport:v('su-sport')||'basketball',source:'trial',t:Date.now()};
   var er=document.getElementById('su-err');
   if(!d.name||!d.league){ er.textContent='Please add your name and league or team.'; return; }
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)){ er.textContent='Please add a valid email.'; return; }
   var b=document.getElementById('su-go'); b.disabled=true; b.textContent='Starting…';
   function start(id){
-    S={who:{name:d.name,email:d.email,league:d.league},trialId:id||null,started:Date.now(),expires:Date.now()+TTL,teams:[],games:[],requested:false};
+    S={who:{name:d.name,email:d.email,league:d.league},sport:d.sport,trialId:id||null,started:Date.now(),expires:Date.now()+TTL,teams:[],games:[],requested:false};
     save(); renderSetup();
   }
   if(!db){ start(null); return; }
-  var rec={name:d.name,email:d.email,league:d.league,type:d.type,t:d.t,games:0,finished:0,events:0,lastActive:d.t};
+  var rec={name:d.name,email:d.email,league:d.league,type:d.type,sport:d.sport,t:d.t,games:0,finished:0,events:0,lastActive:d.t};
   var ref=db.ref('trials').push();
   ref.set(rec).then(function(){ start(ref.key); }).catch(function(){ start(null); }); // a failed save never blocks the trial
 }
@@ -182,7 +183,7 @@ function reportUsage(now){
 
 // ── TEAM SETUP ──
 function parseRoster(txt){
-  return (txt||'').split(/\n|,/).map(function(l){ return l.trim(); }).filter(Boolean).slice(0,15).map(function(l,i){
+  return (txt||'').split(/\n|,/).map(function(l){ return l.trim(); }).filter(Boolean).slice(0,25).map(function(l,i){
     var m=/^#?(\d{1,2})\s*[-.]?\s*(.*)$/.exec(l);
     return m?{num:m[1],name:(m[2]||('Player '+m[1])).slice(0,30)}:{num:String(i+1),name:l.slice(0,30)};
   });
@@ -197,7 +198,7 @@ function teamForm(i,t){
 }
 function pickColor(i,el){ document.querySelectorAll('#sws'+i+' .sw').forEach(function(s){ s.classList.remove('on'); }); el.classList.add('on'); }
 function renderSetup(){
-  app(timerBar()+'<h1>Your teams</h1><p class="muted">The trial includes 2 teams. Add up to 15 players each.</p>'
+  app(timerBar()+'<h1>Your teams</h1><p class="muted">The trial includes 2 teams. Add up to 25 players each.</p>'
    +teamForm(0,S.teams[0])+teamForm(1,S.teams[1])
    +'<div class="err" id="ts-err"></div><button class="btn go block" onclick="saveTeams()">Save teams</button>'
    +(S.teams.length?'<button class="btn block" style="margin-top:10px;" onclick="renderHome()">Cancel</button>':''));
@@ -216,6 +217,12 @@ function saveTeams(){
 }
 
 // ── HOME ──
+function newGameForm(){
+  var sp=SP();
+  if(sp.innings) return '<p class="muted" style="margin:0 0 4px;font-size:12px;">'+esc(S.teams[1].name)+' bats first (top), '+esc(S.teams[0].name)+' bats second.</p><label>Innings</label><select id="ng-inn">'+sp.innings.map(function(n){ return '<option'+(n===sp.defInn?' selected':'')+'>'+n+'</option>'; }).join('')+'</select>';
+  return '<div class="row"><div><label>Format</label><select id="ng-per">'+sp.formats.map(function(f){ return '<option value="'+f[0]+'">'+f[1]+'</option>'; }).join('')+'</select></div>'
+    +'<div><label>Minutes each</label><select id="ng-min">'+sp.mins.map(function(m){ return '<option'+(m===sp.defMin?' selected':'')+'>'+m+'</option>'; }).join('')+'</select></div></div>';
+}
 function renderHome(){
   stopTick(); view='home';
   var used=S.games.length, canNew=used<MAX_GAMES;
@@ -227,64 +234,143 @@ function renderHome(){
       +'<button class="btn" style="padding:8px 12px;font-size:13px;" onclick="'+(g.status==='final'?'renderBox':'openGame')+'(\''+g.id+'\')">'+(g.status==='final'?'Box score':'Resume')+'</button></div></div>';
   }).join('');
   app(timerBar()
-   +'<h1>'+esc(S.who.league)+'</h1><p class="muted" style="margin-top:0;">Free trial · '+used+' of '+MAX_GAMES+' games used</p>'
+   +'<h1>'+esc(S.who.league)+'</h1><p class="muted" style="margin-top:0;">'+SP().icon+' '+SP().name+' · Free trial · '+used+' of '+MAX_GAMES+' games used</p>'
    +'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><h2 style="margin:0;">Teams</h2><button class="btn" style="padding:7px 12px;font-size:13px;" onclick="renderSetup()">Edit</button></div>'
    +S.teams.map(function(t){ return '<div style="display:flex;align-items:center;gap:10px;margin-top:10px;"><span style="width:12px;height:12px;border-radius:50%;background:'+t.color+';"></span><b style="color:#fff;">'+esc(t.name)+'</b><span class="muted" style="font-size:12px;">'+t.players.length+' players</span></div>'; }).join('')+'</div>'
    +(canNew
-     ? '<div class="card"><h2>New game</h2><div class="row"><div><label>Format</label><select id="ng-per"><option value="2">2 halves</option><option value="4">4 quarters</option></select></div><div><label>Minutes each</label><select id="ng-min"><option>8</option><option>10</option><option>12</option><option selected>20</option><option>24</option></select></div></div><button class="btn go block" style="margin-top:14px;" onclick="newGame()">Start game</button></div>'
+     ? '<div class="card"><h2>New game</h2>'+newGameForm()+'<button class="btn go block" style="margin-top:14px;" onclick="newGame()">Start game</button></div>'
      : '<div class="card cta"><h2>You\'ve used all 3 trial games</h2><p class="muted" style="margin-top:0;">Want unlimited games, standings, schedules and live scores fans can follow? Request full access and we\'ll reach out.</p><button class="btn go block" onclick="openRequest()">Request full access</button></div>')
    +(games?'<div class="card"><h2>Games</h2><div class="glist">'+games+'</div></div>':'')
    +'<div class="card cta"><b style="color:#fff;">Want SquadBox for your whole league?</b><p class="muted" style="margin:6px 0 10px;font-size:13px;">Full version: every team, schedules, standings, playoffs, live scores and stats for fans, and push alerts.</p><button class="btn block" onclick="openRequest()">Request full access</button></div>');
 }
 
+// ── SPORTS ──
+// Each action: [id, button, style, play-by-play words, stats it adds]
+var SPORTS={
+  basketball:{name:'Basketball',icon:'🏀',score:'pts',unit:'pts',clock:true,timeouts:true,
+    formats:[[2,'2 halves'],[4,'4 quarters']],mins:[8,10,12,20,24],defMin:20,
+    tl:[['Fouls','pf',true]],chip:['pts','pts'],
+    acts:[['2m','+2','mk','made 2',{pts:2,fgm:1,fga:1}],['2x','Miss 2','ms','missed 2',{fga:1}],['3m','+3','mk','made 3',{pts:3,fgm:1,fga:1,tpm:1,tpa:1}],['3x','Miss 3','ms','missed 3',{fga:1,tpa:1}],
+      ['fm','FT ✓','mk','made FT',{pts:1,ftm:1,fta:1}],['fx','FT ✗','ms','missed FT',{fta:1}],['reb','REB','','rebound',{reb:1}],['ast','AST','','assist',{ast:1}],
+      ['stl','STL','','steal',{stl:1}],['blk','BLK','','block',{blk:1}],['to','TO','','turnover',{to:1}],['pf','FOUL','','foul',{pf:1}]],
+    cols:[['PTS','pts'],['FG','fgm','fga'],['3P','tpm','tpa'],['FT','ftm','fta'],['REB','reb'],['AST','ast'],['STL','stl'],['BLK','blk'],['TO','to'],['PF','pf']]},
+  baseball:{name:'Baseball / Softball',icon:'⚾',score:'r',unit:'runs',clock:false,timeouts:false,innings:[3,5,6,7,9],defInn:7,
+    tl:[['H','h']],chip:['h','H'],
+    acts:[['1b','1B','mk','singled',{ab:1,h:1},1],['2b','2B','mk','doubled',{ab:1,h:1,d:1},1],['3b','3B','mk','tripled',{ab:1,h:1,t:1},1],['hr','HR','mk','homered',{ab:1,h:1,hr:1,r:1,rbi:1},1],
+      ['bb','BB','','walked',{bb:1},1],['hbp','HBP','','hit by pitch',{hbp:1},1],['k','K','ms','struck out',{ab:1,k:1,out:1},1],['out','OUT','ms','out',{ab:1,out:1},1],
+      ['sac','SAC','ms','sacrifice',{sac:1,out:1},1],['run','RUN','mk','scored',{r:1}],['rbi','RBI','','RBI',{rbi:1}],['sb','SB','','stole a base',{sb:1}]],
+    cols:[['AB','ab'],['R','r'],['H','h'],['2B','d'],['3B','t'],['HR','hr'],['RBI','rbi'],['BB','bb'],['K','k'],['SB','sb']]},
+  soccer:{name:'Soccer',icon:'⚽',score:'g',unit:'goals',clock:true,countUp:true,timeouts:false,
+    formats:[[2,'2 halves']],mins:[20,25,30,35,40,45],defMin:25,
+    tl:[['Shots','sh'],['Fouls','f']],chip:['g','G'],
+    acts:[['gl','GOAL','mk','scored',{g:1,sh:1,sot:1}],['as','AST','','assist',{a:1}],['son','Shot ✓','','shot on target',{sh:1,sot:1}],['sof','Shot ✗','ms','shot off target',{sh:1}],
+      ['sv','SAVE','','save',{sv:1}],['tk','TACKLE','','tackle',{tkl:1}],['ck','CORNER','','corner kick',{ck:1}],['off','OFFSIDE','ms','offside',{off:1}],
+      ['fl','FOUL','','foul',{f:1}],['yc','🟨 Yellow','ms','yellow card',{yc:1}],['rc','🟥 Red','ms','red card',{rc:1}],['gk','GOAL KICK','','goal kick',{gk:1}]],
+    cols:[['G','g'],['A','a'],['SH','sh'],['SOT','sot'],['SV','sv'],['TKL','tkl'],['CK','ck'],['OFF','off'],['FLS','f'],['YC','yc'],['RC','rc']]},
+  football:{name:'Football',icon:'🏈',score:'pts',unit:'pts',clock:true,timeouts:true,
+    formats:[[4,'4 quarters'],[2,'2 halves']],mins:[8,10,12,15,20],defMin:12,
+    tl:[],chip:['pts','pts'],
+    acts:[['td','TD +6','mk','touchdown',{pts:6,td:1}],['x1','PAT +1','mk','extra point',{pts:1,xp:1}],['x2','2-PT','mk','2-point conversion',{pts:2,x2:1}],['fg','FG +3','mk','field goal',{pts:3,fg:1}],
+      ['sf','SAFETY','mk','safety',{pts:2,sf:1}],['pc','Pass ✓','','pass complete',{cmp:1,att:1}],['pi','Pass ✗','ms','pass incomplete',{att:1}],['ru','RUSH','','rush',{car:1}],
+      ['rc','CATCH','','catch',{rec:1}],['tk','TACKLE','','tackle',{tkl:1}],['sk','SACK','','sack',{sack:1}],['in','INT','','interception',{int:1}]],
+    cols:[['PTS','pts'],['TD','td'],['CMP','cmp','att'],['CAR','car'],['REC','rec'],['TKL','tkl'],['SACK','sack'],['INT','int'],['FG','fg'],['XP','xp']]},
+  hockey:{name:'Hockey',icon:'🏒',score:'g',unit:'goals',clock:true,timeouts:true,
+    formats:[[3,'3 periods'],[2,'2 halves']],mins:[10,12,15,17,20],defMin:15,
+    tl:[['SOG','sog'],['PIM','pim']],chip:['g','G'],
+    acts:[['gl','GOAL','mk','scored',{g:1,sog:1}],['as','AST','','assist',{a:1}],['sh','SHOT','','shot on goal',{sog:1}],['sv','SAVE','','save',{sv:1}],
+      ['ht','HIT','','hit',{hit:1}],['bk','BLOCK','','blocked shot',{blk:1}],['tk','TAKEAWAY','','takeaway',{tk:1}],['gv','GIVEAWAY','ms','giveaway',{gv:1}],
+      ['fw','FO WIN','','faceoff win',{fow:1,fo:1}],['fl','FO LOSS','ms','faceoff loss',{fo:1}],['pn','PENALTY','ms','2-min penalty',{pim:2}],['ps','PP GOAL','mk','power-play goal',{g:1,sog:1,ppg:1}]],
+    cols:[['G','g'],['A','a'],['SOG','sog'],['SV','sv'],['HIT','hit'],['BLK','blk'],['TK','tk'],['GV','gv'],['FO','fow','fo'],['PIM','pim']]}
+};
+var SPORT_ORDER=['basketball','baseball','soccer','football','hockey'];
+function SP(){ return SPORTS[(S&&S.sport)||'basketball']||SPORTS.basketball; }
+function A(id){ var a=SP().acts.filter(function(x){ return x[0]===id; })[0]; return a||[id,id,'',id,{}]; }
+function ord(n){ return n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th'); }
+function isBall(){ return SP()===SPORTS.baseball; }
+function batting(g){ return g.period%2===1?1:0; } // top = away (team 2) bats
+function outs(g){ var o=0; g.ev.forEach(function(e){ if(e.period===g.period) o+=(A(e.type)[4].out||0); }); return o; }
+
 // ── GAME ──
 function newGame(){
   if(S.games.length>=MAX_GAMES){ renderHome(); return; }
-  var per=+document.getElementById('ng-per').value, min=+document.getElementById('ng-min').value;
-  var g={id:'g'+Date.now().toString(36),created:Date.now(),periods:per,periodLen:min*60,period:1,clock:min*60,running:false,runFrom:0,status:'live',ev:[],tmo:[0,0]};
+  var g, base={id:'g'+Date.now().toString(36),created:Date.now(),period:1,running:false,runFrom:0,status:'live',ev:[],tmo:[0,0]};
+  if(isBall()){
+    var inn=+document.getElementById('ng-inn').value;
+    g=Object.assign(base,{periods:inn*2,periodLen:0,clock:0,next:[0,0]});
+  } else {
+    var per=+document.getElementById('ng-per').value, min=+document.getElementById('ng-min').value;
+    g=Object.assign(base,{periods:per,periodLen:min*60,clock:min*60});
+  }
   S.games.push(g); save(); reportUsage(true); openGame(g.id);
 }
 function findGame(id){ return S.games.filter(function(g){ return g.id===id; })[0]; }
-function openGame(id){ curGame=findGame(id); if(!curGame){ renderHome(); return; } view='game'; selPlayer=null; renderGame(); startTick(); }
+function openGame(id){
+  curGame=findGame(id); if(!curGame){ renderHome(); return; } view='game';
+  if(isBall()){ selTeam=batting(curGame); curGame.next=curGame.next||[0,0]; selPlayer=curGame.next[selTeam]||0; } else selPlayer=null;
+  renderGame(); startTick();
+}
 function clockNow(g){ return g.running ? Math.max(0, g.clock-(Date.now()-g.runFrom)/1000) : g.clock; }
+function clockShow(g){ var t=clockNow(g); return SP().countUp ? fmt(g.periodLen-t) : fmt(t); }
 function fmt(sec){ sec=Math.ceil(sec); var m=Math.floor(sec/60), s=sec%60; return m+':'+(s<10?'0':'')+s; }
-function perLabel(g){ return g.periods===2?(g.period===1?'1st half':g.period===2?'2nd half':'OT '+(g.period-2)):(g.period<=4?['1st','2nd','3rd','4th'][g.period-1]+' qtr':'OT '+(g.period-4)); }
-function pts(e){ return e.type==='2m'?2:e.type==='3m'?3:e.type==='fm'?1:0; }
+function perLabel(g){
+  if(isBall()){ var inn=Math.ceil(g.period/2); return (g.period%2?'Top ':'Bottom ')+ord(inn)+(inn>g.periods/2?' (extra)':''); }
+  var n=g.periods, p=g.period;
+  if(p>n) return 'OT'+(p-n>1?' '+(p-n):'');
+  return n===2?(p===1?'1st half':'2nd half'):n===3?ord(p)+' period':ord(p)+' qtr';
+}
+function pts(e){ return A(e.type)[4][SP().score]||0; }
 function scores(g){ var s=[0,0]; g.ev.forEach(function(e){ s[e.team]+=pts(e); }); return s; }
-function fouls(g,team){ return g.ev.filter(function(e){ return e.team===team && e.type==='pf' && e.period===g.period; }).length; }
-var ACT=[['2m','+2','mk'],['2x','Miss 2','ms'],['3m','+3','mk'],['3x','Miss 3','ms'],['fm','FT ✓','mk'],['fx','FT ✗','ms'],['reb','REB',''],['ast','AST',''],['stl','STL',''],['blk','BLK',''],['to','TO',''],['pf','FOUL','']];
-var ACTNAME={'2m':'made 2','2x':'missed 2','3m':'made 3','3x':'missed 3','fm':'made FT','fx':'missed FT','reb':'rebound','ast':'assist','stl':'steal','blk':'block','to':'turnover','pf':'foul'};
-function playerPts(g,team,idx){ var p=0; g.ev.forEach(function(e){ if(e.team===team&&e.p===idx) p+=pts(e); }); return p; }
+function teamStat(g,team,k,perOnly){ var n=0; g.ev.forEach(function(e){ if(e.team===team && (!perOnly||e.period===g.period)) n+=(A(e.type)[4][k]||0); }); return n; }
+function teamLine(g,t){
+  var sp=SP(), parts=sp.tl.map(function(x){ return x[0]+' '+teamStat(g,t,x[1],x[2]); });
+  if(sp.timeouts) parts.push('TO '+g.tmo[t]);
+  if(isBall() && batting(g)===t) parts.unshift('AT BAT');
+  return parts.join(' · ');
+}
+function playerStat(g,team,idx,k){ var p=0; g.ev.forEach(function(e){ if(e.team===team&&e.p===idx) p+=(A(e.type)[4][k]||0); }); return p; }
 function renderGame(){
-  var g=curGame, sc=scores(g), T=S.teams;
+  var g=curGame, sc=scores(g), T=S.teams, sp=SP(), ball=isBall();
   var pl=T[selTeam].players.map(function(p,i){
-    return '<div class="pc'+(selPlayer===i?' sel':'')+'" onclick="selP('+i+')"><div class="pn" style="color:'+T[selTeam].color+';">'+esc(p.num)+'</div><div class="pl">'+esc(p.name)+'</div><div class="pp">'+playerPts(g,selTeam,i)+' pts</div></div>';
+    return '<div class="pc'+(selPlayer===i?' sel':'')+'" onclick="selP('+i+')"><div class="pn" style="color:'+T[selTeam].color+';">'+esc(p.num)+'</div><div class="pl">'+esc(p.name)+'</div><div class="pp">'+playerStat(g,selTeam,i,sp.chip[0])+' '+sp.chip[1]+'</div></div>';
   }).join('');
-  var last=g.ev.slice(-5).reverse().map(function(e){ var p=T[e.team].players[e.p]||{}; return '<div><b style="color:#fff;">'+esc(T[e.team].name)+'</b> · #'+esc(p.num)+' '+esc(p.name)+' '+ACTNAME[e.type]+'</div>'; }).join('');
+  var last=g.ev.slice(-5).reverse().map(function(e){ var p=T[e.team].players[e.p]||{}; return '<div><b style="color:#fff;">'+esc(T[e.team].name)+'</b> · #'+esc(p.num)+' '+esc(p.name)+' '+A(e.type)[3]+'</div>'; }).join('');
+  var o=ball?outs(g):0;
+  var mid=ball
+    ? '<div class="mid"><div class="clock" style="font-size:30px;">'+(g.period%2?'▲':'▼')+' '+ord(Math.ceil(g.period/2))+'</div><div class="per">'+perLabel(g)+'</div>'
+      +'<div style="font-size:22px;letter-spacing:4px;margin:6px 0;color:var(--orange);">'+[0,1,2].map(function(i){ return i<o?'●':'○'; }).join('')+'</div><div class="per">'+o+' out'+(o===1?'':'s')+'</div></div>'
+    : '<div class="mid"><div class="clock" id="clk">'+clockShow(g)+'</div><div class="per">'+perLabel(g)+'</div>'
+      +'<div class="ctrl"><button onclick="toggleClock()" id="clkbtn">'+(g.running?'⏸ Stop':'▶ Start')+'</button></div>'
+      +'<div class="ctrl"><button onclick="adjClock(-10)">−10s</button><button onclick="adjClock(10)">+10s</button></div></div>';
+  function tm(t){ return '<div class="tm'+(selTeam===t?' sel':'')+'" onclick="selT('+t+')"><div class="tn" style="color:'+T[t].color+';">'+esc(T[t].name)+'</div><div class="ts">'+sc[t]+'</div><div class="tf">'+teamLine(g,t)+'</div></div>'; }
   app(timerBar()
-   +'<div class="sb">'
-   +'<div class="tm'+(selTeam===0?' sel':'')+'" onclick="selT(0)"><div class="tn" style="color:'+T[0].color+';">'+esc(T[0].name)+'</div><div class="ts">'+sc[0]+'</div><div class="tf">Fouls '+fouls(g,0)+' · TO '+g.tmo[0]+'</div></div>'
-   +'<div class="mid"><div class="clock" id="clk">'+fmt(clockNow(g))+'</div><div class="per">'+perLabel(g)+'</div>'
-   +'<div class="ctrl"><button onclick="toggleClock()" id="clkbtn">'+(g.running?'⏸ Stop':'▶ Start')+'</button></div>'
-   +'<div class="ctrl"><button onclick="adjClock(-10)">−10s</button><button onclick="adjClock(10)">+10s</button></div></div>'
-   +'<div class="tm'+(selTeam===1?' sel':'')+'" onclick="selT(1)"><div class="tn" style="color:'+T[1].color+';">'+esc(T[1].name)+'</div><div class="ts">'+sc[1]+'</div><div class="tf">Fouls '+fouls(g,1)+' · TO '+g.tmo[1]+'</div></div>'
-   +'</div>'
-   +'<p class="hint">'+(selPlayer===null?'Tap a team above, then a player, then what happened.':'#'+esc(T[selTeam].players[selPlayer].num)+' '+esc(T[selTeam].players[selPlayer].name)+' selected')+'</p>'
+   +'<div class="sb">'+tm(0)+mid+tm(1)+'</div>'
+   +'<p class="hint">'+(selPlayer===null?'Tap a team above, then a player, then what happened.':(ball&&selTeam===batting(g)?'At bat: ':'')+'#'+esc(T[selTeam].players[selPlayer].num)+' '+esc(T[selTeam].players[selPlayer].name)+' selected')+'</p>'
    +'<div class="players">'+pl+'</div>'
-   +'<div class="acts">'+ACT.map(function(a){ return '<button class="'+a[2]+'" '+(selPlayer===null?'disabled':'')+' onclick="act(\''+a[0]+'\')">'+a[1]+'</button>'; }).join('')+'</div>'
-   +'<div class="row" style="margin-bottom:12px;"><button class="btn" onclick="undo()" '+(g.ev.length?'':'disabled')+'>↶ Undo</button><button class="btn" onclick="timeout()">Timeout '+esc(T[selTeam].name)+'</button></div>'
-   +'<div class="row" style="margin-bottom:14px;"><button class="btn" onclick="nextPeriod()">Next period</button><button class="btn go" onclick="endGame()">End game</button></div>'
+   +'<div class="acts">'+sp.acts.map(function(a){ return '<button class="'+a[2]+'" '+(selPlayer===null?'disabled':'')+' onclick="act(\''+a[0]+'\')">'+a[1]+'</button>'; }).join('')+'</div>'
+   +'<div class="row" style="margin-bottom:12px;"><button class="btn" onclick="undo()" '+(g.ev.length?'':'disabled')+'>↶ Undo</button>'+(sp.timeouts?'<button class="btn" onclick="timeout()">Timeout '+esc(T[selTeam].name)+'</button>':'<button class="btn" onclick="renderBox(\''+g.id+'\')">Box score</button>')+'</div>'
+   +'<div class="row" style="margin-bottom:14px;"><button class="btn" onclick="nextPeriod()">'+(ball?'Change sides':'Next period')+'</button><button class="btn go" onclick="endGame()">End game</button></div>'
    +(last?'<div class="card"><div class="per" style="margin-bottom:4px;">Play by play</div><div class="log">'+last+'</div></div>':'')
    +'<button class="btn block" onclick="renderHome()">← Back</button>');
 }
-function selT(t){ selTeam=t; selPlayer=null; renderGame(); }
+function selT(t){ selTeam=t; selPlayer=(isBall()&&t===batting(curGame))?(curGame.next[t]||0):null; renderGame(); }
 function selP(i){ selPlayer=(selPlayer===i?null:i); renderGame(); }
+function sideChange(g){ g.period++; selTeam=batting(g); selPlayer=g.next[selTeam]||0; }
 function act(type){
   if(selPlayer===null) return;
-  curGame.ev.push({team:selTeam,p:selPlayer,type:type,period:curGame.period,clock:Math.round(clockNow(curGame))});
+  var g=curGame, a=A(type), e={team:selTeam,p:selPlayer,type:type,period:g.period,clock:Math.round(clockNow(g))};
+  g.ev.push(e);
+  if(isBall()){
+    var n=S.teams[selTeam].players.length;
+    if(a[5] && selTeam===batting(g)){ e.pa=1; g.next[selTeam]=(selPlayer+1)%n; selPlayer=g.next[selTeam]; }
+    if(outs(g)>=3){ e.side=1; sideChange(g); }
+  }
   save(); reportUsage(false); renderGame();
 }
-function undo(){ curGame.ev.pop(); save(); renderGame(); }
+function undo(){
+  var g=curGame, e=g.ev.pop(); if(!e) return;
+  if(isBall()){ if(e.side) g.period=e.period; if(e.pa) g.next[e.team]=e.p; }
+  selTeam=e.team; selPlayer=e.p; save(); renderGame();
+}
 function timeout(){ curGame.tmo[selTeam]++; if(curGame.running) toggleClock(); else { save(); renderGame(); } }
 function toggleClock(){
   var g=curGame;
@@ -292,66 +378,72 @@ function toggleClock(){
   else if(g.clock>0){ g.runFrom=Date.now(); g.running=true; }
   save(); renderGame();
 }
-function adjClock(d){ var g=curGame; g.clock=Math.max(0,Math.min(g.periodLen,clockNow(g)+d)); if(g.running) g.runFrom=Date.now(); save(); renderGame(); }
+function adjClock(d){ var g=curGame; if(SP().countUp) d=-d; g.clock=Math.max(0,Math.min(g.periodLen,clockNow(g)+d)); if(g.running) g.runFrom=Date.now(); save(); renderGame(); }
 function nextPeriod(){
-  var g=curGame; if(!confirmBox('Start the next period?')) return;
+  var g=curGame;
+  if(isBall()){ if(!confirmBox('Change sides now?')) return; sideChange(g); save(); renderGame(); return; }
+  if(!confirmBox('Start the next period?')) return;
   g.running=false; g.period++; g.clock=g.period>g.periods?Math.min(300,g.periodLen):g.periodLen; save(); renderGame();
 }
 function endGame(){ if(!confirmBox('End the game and see the box score?')) return; curGame.running=false; curGame.clock=clockNow(curGame); curGame.status='final'; save(); reportUsage(true); renderBox(curGame.id); }
 function confirmBox(msg){ return window.confirm(msg); }
 function startTick(){ stopTick(); tick=setInterval(function(){
-  if(view!=='game'||!curGame) return;
+  if(view!=='game'||!curGame||isBall()) return;
   var el=document.getElementById('clk'); if(!el) return;
-  var t=clockNow(curGame); el.textContent=fmt(t);
+  var t=clockNow(curGame); el.textContent=clockShow(curGame);
   if(curGame.running && t<=0){ curGame.running=false; curGame.clock=0; save(); renderGame(); try{ navigator.vibrate&&navigator.vibrate(400); }catch(e){} }
 },250); }
 function stopTick(){ if(tick){ clearInterval(tick); tick=null; } }
 
 // ── BOX SCORE ──
 function line(g,team,idx){
-  var r={pts:0,fgm:0,fga:0,tpm:0,tpa:0,ftm:0,fta:0,reb:0,ast:0,stl:0,blk:0,to:0,pf:0};
-  g.ev.forEach(function(e){
-    if(e.team!==team||e.p!==idx) return;
-    switch(e.type){
-      case '2m': r.fgm++;r.fga++;r.pts+=2;break; case '2x': r.fga++;break;
-      case '3m': r.fgm++;r.fga++;r.tpm++;r.tpa++;r.pts+=3;break; case '3x': r.fga++;r.tpa++;break;
-      case 'fm': r.ftm++;r.fta++;r.pts++;break; case 'fx': r.fta++;break;
-      default: r[e.type]++;
-    }
-  });
+  var r={};
+  g.ev.forEach(function(e){ if(e.team!==team||e.p!==idx) return; var inc=A(e.type)[4]; for(var k in inc) r[k]=(r[k]||0)+inc[k]; });
   return r;
 }
+function cell(r,c){ return c[2]?((r[c[1]]||0)+'-'+(r[c[2]]||0)):(r[c[1]]||0); }
 function boxTable(g,team){
-  var T=S.teams[team], tot={pts:0,fgm:0,fga:0,tpm:0,tpa:0,ftm:0,fta:0,reb:0,ast:0,stl:0,blk:0,to:0,pf:0};
+  var T=S.teams[team], cols=SP().cols, tot={};
   var rows=T.players.map(function(p,i){
-    var r=line(g,team,i); Object.keys(tot).forEach(function(k){ tot[k]+=r[k]; });
-    return '<tr><td>#'+esc(p.num)+' '+esc(p.name)+'</td><td><b>'+r.pts+'</b></td><td>'+r.fgm+'-'+r.fga+'</td><td>'+r.tpm+'-'+r.tpa+'</td><td>'+r.ftm+'-'+r.fta+'</td><td>'+r.reb+'</td><td>'+r.ast+'</td><td>'+r.stl+'</td><td>'+r.blk+'</td><td>'+r.to+'</td><td>'+r.pf+'</td></tr>';
+    var r=line(g,team,i); for(var k in r) tot[k]=(tot[k]||0)+r[k];
+    return '<tr><td>#'+esc(p.num)+' '+esc(p.name)+'</td>'+cols.map(function(c,j){ return '<td>'+(j===0?'<b>'+cell(r,c)+'</b>':cell(r,c))+'</td>'; }).join('')+'</tr>';
   }).join('');
-  return '<div class="card"><h2 style="color:'+T.color+';">'+esc(T.name)+'</h2><div class="tblwrap"><table><thead><tr><th>Player</th><th>PTS</th><th>FG</th><th>3P</th><th>FT</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>PF</th></tr></thead><tbody>'+rows
-    +'<tr class="tot"><td>Team</td><td>'+tot.pts+'</td><td>'+tot.fgm+'-'+tot.fga+'</td><td>'+tot.tpm+'-'+tot.tpa+'</td><td>'+tot.ftm+'-'+tot.fta+'</td><td>'+tot.reb+'</td><td>'+tot.ast+'</td><td>'+tot.stl+'</td><td>'+tot.blk+'</td><td>'+tot.to+'</td><td>'+tot.pf+'</td></tr></tbody></table></div></div>';
+  return '<div class="card"><h2 style="color:'+T.color+';">'+esc(T.name)+'</h2><div class="tblwrap"><table><thead><tr><th>Player</th>'+cols.map(function(c){ return '<th>'+c[0]+'</th>'; }).join('')+'</tr></thead><tbody>'+rows
+    +'<tr class="tot"><td>Team</td>'+cols.map(function(c){ return '<td>'+cell(tot,c)+'</td>'; }).join('')+'</tr></tbody></table></div></div>';
+}
+function lineScore(g){ // baseball runs by inning
+  var inn=Math.max(g.periods/2, Math.ceil(g.period/2)), T=S.teams;
+  function rowFor(t){ var cells=[], tot=0;
+    for(var i=1;i<=inn;i++){ var per=t===1?i*2-1:i*2, r=0, played=per<=g.period;
+      g.ev.forEach(function(e){ if(e.team===t&&e.period===per) r+=pts(e); }); tot+=r; cells.push(played?r:'–'); }
+    return '<tr><td style="color:'+T[t].color+';font-weight:800;">'+esc(T[t].name)+'</td>'+cells.map(function(c){ return '<td>'+c+'</td>'; }).join('')+'<td><b>'+tot+'</b></td><td>'+teamStat(g,t,'h')+'</td></tr>'; }
+  var hd='<tr><th></th>'; for(var i=1;i<=inn;i++) hd+='<th>'+i+'</th>'; hd+='<th>R</th><th>H</th></tr>';
+  return '<div class="card"><div class="tblwrap"><table><thead>'+hd+'</thead><tbody>'+rowFor(1)+rowFor(0)+'</tbody></table></div></div>';
 }
 function topScorer(g){
-  var best=null;
-  [0,1].forEach(function(t){ S.teams[t].players.forEach(function(p,i){ var r=line(g,t,i); if(!best||r.pts>best.pts) best={t:t,p:p,pts:r.pts}; }); });
+  var best=null, k=isBall()?'h':SP().score;
+  [0,1].forEach(function(t){ S.teams[t].players.forEach(function(p,i){ var v=line(g,t,i)[k]||0; if(!best||v>best.pts) best={t:t,p:p,pts:v}; }); });
   return best&&best.pts>0?best:null;
 }
+function topLabel(){ return isBall()?['⚾ Most hits','hits']:SP().score==='g'?['🔥 Top scorer','goals']:['🔥 Top scorer','pts']; }
 function renderBox(id){
   stopTick(); var g=findGame(id); if(!g){ renderHome(); return; } curGame=g; view='box';
-  var sc=scores(g), T=S.teams, top=topScorer(g);
+  var sc=scores(g), T=S.teams, top=topScorer(g), tl=topLabel();
   app(timerBar()
-   +'<div class="card"><div class="per" style="text-align:center;margin-bottom:6px;">'+(g.status==='final'?'Final':'In progress')+'</div><div class="final">'
+   +'<div class="card"><div class="per" style="text-align:center;margin-bottom:6px;">'+SP().icon+' '+(g.status==='final'?'Final':'In progress')+'</div><div class="final">'
    +'<div><div class="tn" style="color:'+T[0].color+';">'+esc(T[0].name)+'</div><div class="ts">'+sc[0]+'</div></div>'
    +'<div class="muted">vs</div>'
    +'<div><div class="tn" style="color:'+T[1].color+';">'+esc(T[1].name)+'</div><div class="ts">'+sc[1]+'</div></div></div>'
-   +(top?'<p style="text-align:center;margin:10px 0 0;font-size:13px;">🔥 Top scorer: <b style="color:#fff;">#'+esc(top.p.num)+' '+esc(top.p.name)+'</b> ('+esc(T[top.t].name)+') · '+top.pts+' pts</p>':'')+'</div>'
+   +(top?'<p style="text-align:center;margin:10px 0 0;font-size:13px;">'+tl[0]+': <b style="color:#fff;">#'+esc(top.p.num)+' '+esc(top.p.name)+'</b> ('+esc(T[top.t].name)+') · '+top.pts+' '+(top.pts===1?tl[1].replace(/s$/,''):tl[1])+'</p>':'')+'</div>'
+   +(isBall()?lineScore(g):'')
    +boxTable(g,0)+boxTable(g,1)
-   +'<button class="btn go block" onclick="shareBox()" style="margin-bottom:10px;">Share score</button>'
+   +(g.status!=='final'?'<button class="btn go block" onclick="openGame(\''+g.id+'\')" style="margin-bottom:10px;">Back to game</button>':'<button class="btn go block" onclick="shareBox()" style="margin-bottom:10px;">Share score</button>')
    +'<div class="card cta"><b style="color:#fff;">Like it?</b><p class="muted" style="margin:6px 0 10px;font-size:13px;">The full version keeps every game, builds standings and season stats, and lets fans follow live.</p><button class="btn block" onclick="openRequest()">Request full access</button></div>'
    +'<button class="btn block" onclick="renderHome()">← Back</button>');
 }
 function shareBox(){
-  var g=curGame, sc=scores(g), T=S.teams, top=topScorer(g);
-  var txt=T[0].name+' '+sc[0]+' – '+sc[1]+' '+T[1].name+(top?'\nTop scorer: '+top.p.name+' ('+top.pts+' pts)':'')+'\nKept with SquadBox · stats.southbayhoops.org/try.html';
+  var g=curGame, sc=scores(g), T=S.teams, top=topScorer(g), tl=topLabel();
+  var txt=SP().icon+' '+T[0].name+' '+sc[0]+' – '+sc[1]+' '+T[1].name+(top?'\n'+tl[0].replace(/^\S+ /,'')+': '+top.p.name+' ('+top.pts+' '+tl[1]+')':'')+'\nKept with SquadBox · stats.southbayhoops.org/try.html';
   if(navigator.share){ navigator.share({title:'Final score',text:txt}).catch(function(){}); }
   else { try{ navigator.clipboard.writeText(txt); alert('Score copied — paste it anywhere.'); }catch(e){ alert(txt); } }
 }
