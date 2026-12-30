@@ -1663,6 +1663,31 @@ BYE: Ohana, AIM
     </div>
   </div>
   <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header"><h3>🏀 Open Runs</h3></div>
+    <div class="card-body">
+      <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Open gyms and pickup runs, shown on the player <b>Open Runs</b> tab in every division. Add a date for a one-time run (it disappears after that day), or pick a day for a weekly run.</p>
+      <div class="input-row">
+        <input type="text" id="or-title" placeholder="Title (e.g. Wednesday Open Gym)" style="flex:2;"/>
+        <input type="text" id="or-location" list="or-venues" placeholder="Location" style="flex:2;"/>
+        <datalist id="or-venues"></datalist>
+        <input type="text" id="or-address" placeholder="Address (optional, for Maps)" style="flex:3;"/>
+      </div>
+      <div class="input-row">
+        <input type="date" id="or-date" title="Date (one-time run)" style="flex:1;"/>
+        <select id="or-day" title="Or a weekly day" style="flex:1;"><option value="">— or weekly on —</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select>
+        <input type="time" id="or-start" title="Start" style="flex:1;"/>
+        <input type="time" id="or-end" title="End" style="flex:1;"/>
+      </div>
+      <div class="input-row">
+        <input type="text" id="or-who" placeholder="Who (e.g. Everyone — youth welcome)" style="flex:2;"/>
+        <input type="text" id="or-cost" placeholder="Cost (e.g. Free)" value="Free" style="flex:1;"/>
+        <input type="text" id="or-notes" placeholder="Notes (optional)" style="flex:2;"/>
+        <button class="btn btn-orange" onclick="addOpenRun()">+ Add</button>
+      </div>
+      <div id="open-runs-admin"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:1.5rem;">
     <div class="card-header"><h3>📍 Locations (this division)</h3></div>
     <div class="card-body">
       <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Named venues for this division — offered as suggestions when you schedule games or change locations. (What players see on the Locations tab is the Primary &amp; Secondary list above.)</p>
@@ -10127,6 +10152,43 @@ function renderLeagueVenuesAdmin(){
   };
   el.innerHTML=(leagueVenuesSaved?'':'<div style="font-size:12px;color:var(--muted);font-style:italic;margin-top:10px;">Showing the standard list. Change anything and it is saved for every division.</div>')
     +section('Primary locations','primary')+section('Secondary locations','secondary');
+  if(typeof renderOpenRunsAdmin==='function') renderOpenRunsAdmin();
+}
+
+// ── OPEN RUNS (league-wide, saved at ctIndex/openRuns; shown on the player Open Runs tab) ──
+var openRuns=[];
+function loadOpenRuns(){
+  return db.ref('ctIndex/openRuns').once('value').then(function(s){
+    var v=s.val(); openRuns=(v?(Array.isArray(v)?v:Object.values(v)):[]).filter(function(x){ return x&&(x.title||x.location); });
+    renderOpenRunsAdmin();
+  }).catch(function(){ renderOpenRunsAdmin(); });
+}
+loadOpenRuns();
+function saveOpenRuns(){ fbSet('ctIndex/openRuns',openRuns); }
+function addOpenRun(){
+  function v(id){ return (document.getElementById(id).value||'').trim(); }
+  var r={title:v('or-title'),location:v('or-location'),address:v('or-address'),date:v('or-date'),day:v('or-day'),start:v('or-start'),end:v('or-end'),who:v('or-who'),cost:v('or-cost'),notes:v('or-notes')};
+  if(!r.location){ alert('Add a location.'); return; }
+  if(!r.date&&!r.day){ alert('Pick a date, or a day for a weekly run.'); return; }
+  if(r.date) r.day='';
+  if(!r.title) r.title=(r.day?r.day+' ':'')+'Open Run';
+  Object.keys(r).forEach(function(k){ if(!r[k]) delete r[k]; });
+  openRuns.push(r); saveOpenRuns();
+  ['or-title','or-location','or-address','or-date','or-start','or-end','or-who','or-notes'].forEach(function(id){ document.getElementById(id).value=''; });
+  document.getElementById('or-day').value=''; renderOpenRunsAdmin();
+}
+function deleteOpenRun(i){ var r=openRuns[i]; if(!r) return; if(!confirm('Remove "'+(r.title||r.location)+'"?')) return; openRuns.splice(i,1); saveOpenRuns(); renderOpenRunsAdmin(); }
+function renderOpenRunsAdmin(){
+  var dl=document.getElementById('or-venues'); if(dl) dl.innerHTML=(typeof leagueVenues!=='undefined'?leagueVenues:[]).map(function(v){ return '<option value="'+_dpEsc(v.name)+'">'; }).join('');
+  var el=document.getElementById('open-runs-admin'); if(!el) return;
+  var today=new Date(); today=today.getFullYear()+'-'+('0'+(today.getMonth()+1)).slice(-2)+'-'+('0'+today.getDate()).slice(-2);
+  el.innerHTML=openRuns.length?'<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;">'+openRuns.map(function(r,i){
+    var past=r.date&&r.date<today;
+    return '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--dark3);border-radius:8px;border:1px solid #2a2a2a;'+(past?'opacity:.5;':'')+'">'
+      +'<span style="font-size:16px;">🏀</span><div style="flex:1;"><div style="font-size:14px;font-weight:600;color:var(--white);">'+_dpEsc(r.title||'')+(past?' <span style="font-size:11px;color:var(--muted);">(past — hidden from players)</span>':'')+'</div>'
+      +'<div style="font-size:11px;color:var(--muted);">'+_dpEsc(r.date||('Every '+(r.day||'')))+(r.start?' · '+_dpEsc(r.start)+(r.end?'–'+_dpEsc(r.end):''):'')+' · '+_dpEsc(r.location||'')+(r.who?' · '+_dpEsc(r.who):'')+(r.cost?' · '+_dpEsc(r.cost):'')+'</div></div>'
+      +'<button class="btn-red" onclick="deleteOpenRun('+i+')">🗑 Remove</button></div>';
+  }).join('')+'</div>':'<div class="empty-state">No open runs yet</div>';
 }
 
 // ── LOCATIONS ADMIN ──

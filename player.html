@@ -563,6 +563,7 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
     <button class="nav-tab" onclick="showTab('teams')">Teams</button>
     <button class="nav-tab" onclick="showTab('playerstats')">Player Stats</button>
     <button class="nav-tab" onclick="showTab('locations')">Locations</button>
+    <button class="nav-tab" onclick="showTab('openruns')">Open Runs</button>
     <button class="nav-tab" onclick="showTab('chat')">Chat / Stream</button>
     <a class="nav-tab" href="playbook.html" style="text-decoration:none;">Playbook</a>
   </div>
@@ -591,6 +592,7 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
   <button class="mobile-tab" onclick="showTab('teams');closeMenu()">Teams</button>
   <button class="mobile-tab" onclick="showTab('playerstats');closeMenu()">Player Stats</button>
   <button class="mobile-tab" onclick="showTab('locations');closeMenu()">Locations</button>
+  <button class="mobile-tab" onclick="showTab('openruns');closeMenu()">🏀 Open Runs</button>
   <button class="mobile-tab" onclick="showTab('chat');closeMenu()">Chat / Stream</button>
   <a class="mobile-tab" href="playbook.html" style="text-decoration:none;">📋 Playbook &amp; Whiteboard</a>
   <button class="mobile-tab" id="mnav-past" style="display:none;" onclick="showTab('pastseasons');closeMenu()">Past Seasons</button>
@@ -852,6 +854,12 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
   </div>
 </div>
 
+<div class="page" id="tab-openruns">
+  <h2 style="font-size:28px;font-weight:900;color:var(--white);margin-bottom:4px;">Open Runs</h2>
+  <p style="font-size:13px;color:var(--muted);margin-bottom:1.5rem;">Open gyms and pickup runs from Southbay Hoops — open to the community, youth included.</p>
+  <div id="openruns-list"><div style="color:var(--muted);font-size:13px;">Loading…</div></div>
+</div>
+
 <div class="page" id="tab-locations">
   <h2 style="font-size:28px;font-weight:900;color:var(--white);margin-bottom:4px;">Locations</h2>
   <p style="font-size:13px;color:var(--muted);margin-bottom:1.5rem;">Game venues and courts.</p>
@@ -912,7 +920,7 @@ function ctPath(sub){ return sub?(CT_BASE+'/'+sub):CT_BASE; }
 
 // ── PAST SEASONS ──
 var _ctList=[];                                   // the season registry (every season and division, archived or not)
-var _TABS=['home','live','scores','film','schedule','allstar','standings','teams','playerstats','locations','chat','pastseasons'];
+var _TABS=['home','live','scores','film','schedule','allstar','standings','teams','playerstats','locations','openruns','chat','pastseasons'];
 function initialTab(){ var t=getUrlParam('tab'); return _TABS.indexOf(t)>-1?t:'home'; }
 function pastSeasonEntries(){ return _ctList.filter(function(e){ return e&&e.archived; }); }
 function _seasonOf(e){ if(e.seasonLabel) return e.seasonLabel; var l=e.label||'', i=l.indexOf(' · '); return i>0?l.slice(0,i):(l||'Earlier season'); }
@@ -3975,6 +3983,42 @@ function venueCardHtml(v){
     +'</div>'
   +'</div>';
 }
+// ── OPEN RUNS ── open gyms / pickup runs, league-wide, saved by admins at ctIndex/openRuns
+var _openRuns=[];
+db.ref('ctIndex/openRuns').on('value',function(s){
+  var v=s.val(); _openRuns=(v?(Array.isArray(v)?v:Object.values(v)):[]).filter(function(x){ return x&&(x.title||x.location); });
+  if(currentTab==='openruns') renderOpenRuns();
+},function(){ _openRuns=[]; if(currentTab==='openruns') renderOpenRuns(); });
+function _orTime(t){ if(!t) return ''; var m=/^(\d{1,2}):(\d{2})$/.exec(t); if(!m) return t; var h=+m[1], ap=h>=12?'pm':'am'; h=h%12||12; return h+(m[2]==='00'?'':':'+m[2])+ap; }
+function _orToday(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function openRunCardHtml(r){
+  var when='';
+  if(r.date){ var d=new Date(r.date+'T12:00:00'); when=d.toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'}); }
+  else if(r.day) when='Every '+r.day;
+  var time=(r.start?_orTime(r.start):'')+(r.end?'–'+_orTime(r.end):'');
+  var maps='https://maps.google.com/?q='+encodeURIComponent((r.address&&String(r.address).trim())||((r.location||'')+', San Jose, CA'));
+  return '<div class="location-card">'
+    +'<div class="loc-icon">🏀</div>'
+    +'<div class="loc-info">'
+      +'<div class="loc-name">'+gdEsc(r.title||r.location)+'</div>'
+      +((when||time)?'<div class="loc-meta" style="color:var(--white);font-weight:700;">'+gdEsc(when)+(when&&time?' · ':'')+gdEsc(time)+'</div>':'')
+      +(r.location?'<div class="loc-meta">📍 '+gdEsc(r.location)+(r.address?' — '+gdEsc(r.address):'')+'</div>':'')
+      +((r.who||r.cost)?'<div class="loc-meta">'+gdEsc(r.who||'')+(r.who&&r.cost?' · ':'')+gdEsc(r.cost||'')+'</div>':'')
+      +(r.notes?'<div class="loc-meta" style="font-style:italic;">'+gdEsc(r.notes)+'</div>':'')
+      +(r.location||r.address?'<a class="loc-map-btn" href="'+gdEsc(maps)+'" target="_blank" rel="noopener">🗺 Open in Maps</a>':'')
+    +'</div>'
+  +'</div>';
+}
+function renderOpenRuns(){
+  var el=document.getElementById('openruns-list'); if(!el) return;
+  var today=_orToday();
+  var dated=_openRuns.filter(function(r){ return r.date && r.date>=today; }).sort(function(a,b){ return (a.date+(a.start||'')).localeCompare(b.date+(b.start||'')); });
+  var weekly=_openRuns.filter(function(r){ return !r.date; });
+  var html='';
+  if(dated.length) html+='<div class="loc-tier-title">Coming up</div>'+dated.map(openRunCardHtml).join('');
+  if(weekly.length) html+='<div class="loc-tier-title">Weekly runs</div>'+weekly.map(openRunCardHtml).join('');
+  el.innerHTML=html||'<div style="color:var(--muted);font-size:13px;font-style:italic;padding:8px 0;">No open runs posted right now. Check back soon, or follow <a href="https://instagram.com/southbay.hoops" target="_blank" rel="noopener" style="color:var(--orange);">@southbay.hoops</a> for the next one.</div>';
+}
 function renderLocations(){
   var el=document.getElementById('locations-list');
   var primary=_venues.filter(function(v){ return v.tier!=='secondary'; }), secondary=_venues.filter(function(v){ return v.tier==='secondary'; });
@@ -4324,11 +4368,7 @@ function showTab(t){
   document.querySelectorAll('.nav-tab').forEach(function(el){el.classList.remove('active');});
   document.querySelectorAll('.mobile-tab').forEach(function(el){el.classList.remove('active');});
   document.getElementById('tab-'+t).classList.add('active');
-  var idx={home:0,live:1,scores:2,film:3,schedule:4,allstar:5,standings:6,teams:7,playerstats:8,locations:9,chat:10,pastseasons:11}[t];
-  var tabs=document.querySelectorAll('.nav-tab');
-  if(tabs[idx]) tabs[idx].classList.add('active');
-  var mtabs=document.querySelectorAll('.mobile-tab');
-  if(mtabs[idx]) mtabs[idx].classList.add('active');
+  document.querySelectorAll('.nav-tab,.mobile-tab').forEach(function(el){ var oc=el.getAttribute('onclick')||''; if(oc.indexOf("showTab('"+t+"')")>=0) el.classList.add('active'); });
   if(t==='home')        renderHome();
   if(t==='live')        renderLive();
   if(t==='scores')      renderScores();
@@ -4339,6 +4379,7 @@ function showTab(t){
   if(t==='teams')       { var b=document.getElementById('team-banner');if(b){b.remove();document.getElementById('p-search').value='';} renderTeams(); }
   if(t==='playerstats') renderPlayerStats();
   if(t==='locations')   renderLocations();
+  if(t==='openruns')    renderOpenRuns();
   if(t==='chat')        renderChat();
   if(t==='pastseasons') renderPastSeasons();
   var np=document.getElementById('nav-past'); if(np) np.style.color=(t==='pastseasons')?'var(--orange)':'';
