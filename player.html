@@ -778,7 +778,7 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
 <!-- PLAYER STATS -->
 <div class="page" id="tab-playerstats">
   <h2 style="font-size:28px;font-weight:900;color:var(--white);margin-bottom:4px;">Player Stats</h2>
-  <p style="font-size:13px;color:var(--muted);margin-bottom:1.2rem;">Season averages — click a category to sort.</p>
+  <p style="font-size:13px;color:var(--muted);margin-bottom:1.2rem;">Season totals or per-game averages — click a category to sort. <b>📈 Compare</b> shows this season against earlier ones.</p>
   <input class="search-bar" id="p-search" placeholder="🔍 Search by name or team..." oninput="renderPlayerStats()"/>
   <div class="stat-tabs" id="stat-tabs">
     <button class="stat-tab active" data-key="eff" onclick="setStatTab('eff')">⭐ Overall</button>
@@ -792,6 +792,11 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
     <button class="stat-tab" data-key="dd" onclick="setStatTab('dd')">✌️ Double-Doubles</button>
     <button class="stat-tab" data-key="td" onclick="setStatTab('td')">🔥 Triple-Doubles</button>
     <button class="stat-tab" data-key="mpg" onclick="setStatTab('mpg')">Minutes</button>
+    <button class="stat-tab" data-key="cmp" onclick="setStatTab('cmp')">📈 Compare</button>
+  </div>
+  <div id="p-mode" style="display:flex;gap:6px;align-items:center;margin:-4px 0 12px;font-size:12px;color:var(--muted);">Show:
+    <button class="stat-tab active" id="pm-tot" onclick="setStatMode(false)" style="padding:5px 12px;">Totals</button>
+    <button class="stat-tab" id="pm-avg" onclick="setStatMode(true)" style="padding:5px 12px;">Per game</button>
   </div>
   <div class="stats-card" id="p-main-card">
     <table id="p-table"><thead><tr>
@@ -817,6 +822,7 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
 
   <!-- DEFENSE — shortlist for Defensive Player of the Season (shown instead of the main table when the 🛡 Defense tab is chosen) -->
   <div id="def-section" style="display:none;"></div>
+  <div id="cmp-section" style="display:none;"></div>
 
   <!-- FORMER PLAYERS — stats that survive a roster change instead of just
        disappearing. Only shows up if there actually are any. -->
@@ -3771,7 +3777,7 @@ document.addEventListener('keydown',function(e){
 });
 
 function showPlayerModal(player){
-  var ddtd=ddtdCounts(player);
+  var ddtd=ddtdCounts(player), histId='pm-hist-'+Date.now()+Math.floor(Math.random()*1e4);
   if(!player.eff || typeof player.eff !== 'number'){
     player.eff = (player.s.pts||0) + (player.s.reb||0) + (player.s.ast||0) + (player.s.stl||0) + (player.s.blk||0) - (player.s.to||0);
   }
@@ -3831,9 +3837,11 @@ function showPlayerModal(player){
     +'<div style="background:var(--dark3);padding:14px;border-radius:8px;"><div style="font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">STL</div><div style="font-size:24px;font-weight:900;color:var(--gold);">'+(player.s.stl||0)+'</div><div style="font-size:10px;color:var(--muted);margin-top:4px;">SPG: '+(player.s.gp>0?((player.s.stl||0)/player.s.gp).toFixed(1):"—")+'</div></div>'
     +'<div style="background:var(--dark3);padding:14px;border-radius:8px;"><div style="font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">BLK</div><div style="font-size:24px;font-weight:900;color:var(--gold);">'+(player.s.blk||0)+'</div><div style="font-size:10px;color:var(--muted);margin-top:4px;">BPG: '+(player.s.gp>0?((player.s.blk||0)/player.s.gp).toFixed(1):"—")+'</div></div>'
     +'<div style="background:var(--dark3);padding:14px;border-radius:8px;border:2px solid var(--orange);"><div style="font-size:10px;color:var(--orange);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;font-weight:700;">⭐ EFF</div><div style="font-size:24px;font-weight:900;color:var(--orange);">'+Math.round(player.eff)+'</div></div></div></div>'
+    +'<div id="'+histId+'" style="border-top:2px solid var(--line);padding-top:20px;margin-top:20px;"><div style="font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">SEASON BY SEASON</div><div style="font-size:12px;color:var(--muted);margin-top:10px;">Loading earlier seasons…</div></div>'
     +gameLogHtml
     +'</div></div>';
   document.body.insertAdjacentHTML('beforeend',html);
+  renderPlayerHistory(player.p.name,histId,player.teamName);
 }
 
 function showTeamModal(teamName){
@@ -3960,6 +3968,10 @@ function renderPlayerStats(){
     var c=ddtdCounts(r); r.dd=c.dd; r.td=c.td;
   });
   var key=currentStatTab;
+  var cmpEl=document.getElementById('cmp-section'), pmEl=document.getElementById('p-mode');
+  if(cmpEl) cmpEl.style.display=(key==='cmp')?'block':'none';
+  if(pmEl) pmEl.style.display=(key==='cmp'||key==='def')?'none':'flex';
+  if(key==='cmp'){ document.getElementById('p-main-card').style.display='none'; document.getElementById('def-section').style.display='none'; document.getElementById('former-players-section').style.display='none'; renderCompare(); return; }
   var defOn=(key==='def');
   document.getElementById('p-main-card').style.display=defOn?'none':'';
   document.getElementById('def-section').style.display=defOn?'block':'none';
@@ -3967,6 +3979,7 @@ function renderPlayerStats(){
   rows.sort(function(a,b){
     var av = key==='eff' ? a.eff : (key==='mpg' ? a.mpg : (key==='dd' ? a.dd : (key==='td' ? a.td : (a.s[key]||0))));
     var bv = key==='eff' ? b.eff : (key==='mpg' ? b.mpg : (key==='dd' ? b.dd : (key==='td' ? b.td : (b.s[key]||0))));
+    if(statPerGame && ['eff','pts','reb','ast','stl','blk','to'].indexOf(key)>-1){ av=a.s.gp>0?av/a.s.gp:-1; bv=b.s.gp>0?bv/b.s.gp:-1; }
     if(bv!==av) return bv-av;
     // ties on double-doubles / triple-doubles: the other one, then overall efficiency
     if(key==='dd' && b.td!==a.td) return b.td-a.td;
@@ -3982,13 +3995,13 @@ function renderPlayerStats(){
       +'<td style="cursor:pointer;color:var(--orange);text-decoration:underline;" onclick="showPlayerModal('+JSON.stringify(r).replace(/"/g,'&quot;')+')">'+r.p.name+'</td>'
       +'<td style="text-align:left;cursor:pointer;" onclick="showTeamModal(\''+r.teamName+'\')"><span style="display:inline-flex;align-items:center;gap:6px;text-decoration:underline;color:var(--white);">'
       +r.teamName+'</span></td>'
-      +'<td'+(key==='eff'?' style="color:var(--orange);font-weight:700;"':'')+' style="font-family:\'Barlow Condensed\',sans-serif;font-size:'+(key==='eff'?'16':'14')+'px;'+(key==='eff'?'color:var(--orange);font-weight:700;':'')+'">'+r.eff+'</td>'
-      +'<td'+(key==='pts'?' style="color:var(--orange);font-weight:700;"':'')+'>'+(r.s.pts||0)+'</td>'
-      +'<td'+(key==='reb'?' style="color:var(--orange);font-weight:700;"':'')+'>'+( r.s.reb||0)+'</td>'
-      +'<td'+(key==='ast'?' style="color:var(--orange);font-weight:700;"':'')+'>'+( r.s.ast||0)+'</td>'
-      +'<td'+(key==='stl'?' style="color:var(--orange);font-weight:700;"':'')+'>'+( r.s.stl||0)+'</td>'
-      +'<td'+(key==='blk'?' style="color:var(--orange);font-weight:700;"':'')+'>'+( r.s.blk||0)+'</td>'
-      +'<td'+(key==='to'?' style="color:var(--orange);font-weight:700;"':'')+'>'+( r.s.to||0)+'</td>'
+      +'<td'+(key==='eff'?' style="color:var(--orange);font-weight:700;"':'')+' style="font-family:\'Barlow Condensed\',sans-serif;font-size:'+(key==='eff'?'16':'14')+'px;'+(key==='eff'?'color:var(--orange);font-weight:700;':'')+'">'+_sv(r,'eff')+'</td>'
+      +'<td'+(key==='pts'?' style="color:var(--orange);font-weight:700;"':'')+'>'+_sv(r,'pts')+'</td>'
+      +'<td'+(key==='reb'?' style="color:var(--orange);font-weight:700;"':'')+'>'+_sv(r,'reb')+'</td>'
+      +'<td'+(key==='ast'?' style="color:var(--orange);font-weight:700;"':'')+'>'+_sv(r,'ast')+'</td>'
+      +'<td'+(key==='stl'?' style="color:var(--orange);font-weight:700;"':'')+'>'+_sv(r,'stl')+'</td>'
+      +'<td'+(key==='blk'?' style="color:var(--orange);font-weight:700;"':'')+'>'+_sv(r,'blk')+'</td>'
+      +'<td'+(key==='to'?' style="color:var(--orange);font-weight:700;"':'')+'>'+_sv(r,'to')+'</td>'
       +'<td'+(key==='dd'?' style="color:var(--orange);font-weight:700;"':'')+'>'+r.dd+'</td>'
       +'<td'+(key==='td'?' style="color:var(--orange);font-weight:700;"':'')+'>'+r.td+'</td>'
       +'<td>'+(r.s.gp||0)+'</td>'
@@ -4024,6 +4037,219 @@ function renderPlayerStats(){
   } else {
     section.style.display='none';
   }
+}
+
+// ── SEASON HISTORY, PER-GAME AVERAGES & COMPARISONS ──
+// Earlier seasons are read from their own teams / playerStats / standings only (a few dozen KB each, loaded once when needed and
+// kept in memory). Their saved games are far too big to load here, so playoff games are taken out by count: each team keeps its
+// first W+L logged games (game ids carry the time they were played) and the rest are treated as playoffs, the same
+// regular-season-only rule the current season uses. Players are matched across seasons with _matchRows.
+var statPerGame=false;
+function setStatMode(on){
+  statPerGame=!!on;
+  var t=document.getElementById('pm-tot'), a=document.getElementById('pm-avg');
+  if(t) t.classList.toggle('active',!statPerGame); if(a) a.classList.toggle('active',statPerGame);
+  renderPlayerStats();
+}
+function _sv(r,k){
+  var v=(k==='eff')?(r.eff||0):(Number(r.s[k])||0);
+  if(!statPerGame) return v;
+  return r.s.gp>0?(v/r.s.gp).toFixed(1):'0.0';
+}
+var _ssCache={};
+function _ssGid(g){ var m=String((g&&g.gameId)||'').match(/(\d{9,})/); return m?Number(m[1]):0; }
+function _regularSeasonOnly(ps,stands){
+  var cnt={}; Object.keys(stands||{}).forEach(function(n){ var x=stands[n]||{}; cnt[normTeam(n)]=(Number(x.w)||0)+(Number(x.l)||0); });
+  var out={}, K=['pts','reb','ast','stl','blk','to','fgm','3pm','ftm'];
+  Object.keys(ps||{}).forEach(function(team){
+    var src=ps[team]||{}, n=cnt[normTeam(team)], ids={};
+    Object.keys(src).forEach(function(num){ toArr(src[num]&&src[num].games).forEach(function(g){ if(g&&g.gameId!=null) ids[g.gameId]=_ssGid(g); }); });
+    var all=Object.keys(ids).sort(function(a,b){ return ids[a]-ids[b]; }), drop={};
+    if(n>0 && all.length>n) all.slice(n).forEach(function(id){ drop[id]=1; });
+    out[team]={};
+    Object.keys(src).forEach(function(num){
+      var x=Object.assign({},src[num]||{}), keep=[];
+      toArr(x.games).forEach(function(g){
+        if(g && drop[g.gameId]){ K.forEach(function(k){ x[k]=Math.max(0,(Number(x[k])||0)-(Number(g[k])||0)); }); x.gp=Math.max(0,(Number(x.gp)||0)-1); }
+        else keep.push(g);
+      });
+      x.games=keep; out[team][num]=x;
+    });
+  });
+  return out;
+}
+function _rowsFrom(tv,psv,stv){
+  var T=teams, H=gameHistory, P=playerStats;
+  try{ teams=toTeamArr(tv); gameHistory=[]; playerStats=_regularSeasonOnly(psv||{},stv||{}); return getMergedPlayerRows(); }
+  finally{ teams=T; gameHistory=H; playerStats=P; }
+}
+// resolves to {rows, standings} for any season/division base
+function loadSeasonRows(base){
+  if(base===CT_BASE) return Promise.resolve({rows:getMergedPlayerRows(),standings:standings||{}});
+  if(_ssCache[base]) return _ssCache[base];
+  var get=function(k){ return db.ref(base+'/'+k).once('value').then(function(s){ return s.val(); },function(){ return null; }); };
+  _ssCache[base]=Promise.all([get('teams'),get('playerStats'),get('standings')]).then(function(v){
+    return {rows:_rowsFrom(v[0],v[1],v[2]),standings:v[2]||{}};
+  }).catch(function(){ delete _ssCache[base]; return {rows:[],standings:{}}; });
+  return _ssCache[base];
+}
+function _pid(n){ return String(n||'').toLowerCase().replace(/[^a-z0-9]/g,''); }
+// the same person in another season: same name on the same team; a full name (first + last) may also match on another team
+// if only one player in that season has it. A first name alone on a different team is never assumed to be the same person.
+function _matchRows(rows,name,teamName){
+  var id=_pid(name), m=rows.filter(function(r){ return (r.s.gp||0)>0 && _pid(r.p.name)===id; });
+  if(!m.length) return m;
+  var same=m.filter(function(r){ return normTeam(r.teamName)===normTeam(teamName); });
+  if(same.length) return same;
+  return (String(name||'').trim().split(/\s+/).length>1 && m.length===1)?m:[];
+}
+function _seasonEntries(){
+  var list=_ctList.filter(function(e){ return e&&e.base; }).slice();
+  if(!list.some(function(e){ return e.base===CT_BASE; })) list.push({base:CT_BASE,label:'This season'});
+  return list;                                               // the registry is in the order seasons were created = oldest first
+}
+function _line(stats){                                          // per-game line from summed totals
+  var g=stats.gp||0, d=function(k){ return g?(Number(stats[k])||0)/g:0; };
+  var eff=(stats.pts||0)+(stats.reb||0)+(stats.ast||0)+(stats.stl||0)+(stats.blk||0)-(stats.to||0);
+  return {gp:g,pts:d('pts'),reb:d('reb'),ast:d('ast'),stl:d('stl'),blk:d('blk'),to:d('to'),eff:g?eff/g:0};
+}
+function _sum(rows){
+  var t={gp:0,pts:0,reb:0,ast:0,stl:0,blk:0,to:0};
+  rows.forEach(function(r){ Object.keys(t).forEach(function(k){ t[k]+=Number(r.s[k])||0; }); });
+  return t;
+}
+function _delta(now,then,dp){
+  var d=now-then; if(Math.abs(d)<0.05) return '<span style="color:var(--muted);font-size:11px;">±0</span>';
+  return '<span style="color:'+(d>0?'#22c55e':'#ef4444')+';font-size:11px;font-weight:700;">'+(d>0?'▲ +':'▼ ')+d.toFixed(dp==null?1:dp)+'</span>';
+}
+function _shortSeason(e){ return e.base===CT_BASE&&!e.seasonLabel&&e.label==='This season'?'This season':_seasonOf(e); }
+
+// ── Player card: every season this player has played ──
+function renderPlayerHistory(name,elId,teamName){
+  var list=_seasonEntries();
+  Promise.all(list.map(function(e){ return loadSeasonRows(e.base); })).then(function(res){
+    var el=document.getElementById(elId); if(!el) return;
+    var lines=[];
+    list.forEach(function(e,i){
+      var mine=_matchRows(res[i].rows,name,teamName);
+      if(!mine.length) return;
+      var t=_sum(mine);
+      lines.push({e:e,i:i,tot:t,l:_line(t),team:mine.map(function(r){ return r.teamName; }).filter(function(v,j,a){ return a.indexOf(v)===j; }).join(', ')});
+    });
+    var head='<div style="font-size:13px;color:var(--muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:1px;">SEASON BY SEASON</div>';
+    var curIdx=list.map(function(e){ return e.base; }).indexOf(CT_BASE);
+    var earlier=lines.filter(function(x){ return x.i<curIdx && _seasonOf(x.e)!==_seasonOf(list[curIdx]); });
+    if(!earlier.length && lines.length<=1){
+      el.innerHTML=head+'<div style="font-size:12px;color:var(--muted);">No earlier SB Hoops seasons found under this name yet.</div>'; return;
+    }
+    // "last season" = the most recent earlier season (both divisions added together if they played two)
+    var lastSeason=earlier.length?_seasonOf(earlier[earlier.length-1].e):null;
+    var lastLines=earlier.filter(function(x){ return _seasonOf(x.e)===lastSeason; });
+    var lastL=lastLines.length?_line(lastLines.reduce(function(a,x){ Object.keys(a).forEach(function(k){ a[k]+=x.tot[k]; }); return a; },{gp:0,pts:0,reb:0,ast:0,stl:0,blk:0,to:0})):null;
+    var nowLine=lines.filter(function(x){ return x.e.base===CT_BASE; })[0];
+    var chips='';
+    if(lastL){
+      var chip=function(lbl,k){
+        return '<div style="background:var(--dark3);padding:10px;border-radius:8px;"><div style="font-size:10px;color:var(--muted);letter-spacing:1px;">'+lbl+'</div>'
+          +(nowLine?('<div style="font-size:20px;font-weight:900;color:#fff;">'+nowLine.l[k].toFixed(1)+'</div>'+_delta(nowLine.l[k],lastL[k])):('<div style="font-size:20px;font-weight:900;color:#fff;">'+lastL[k].toFixed(1)+'</div>'))
+          +'</div>';
+      };
+      chips='<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">'+(nowLine?('This season vs '+gdEsc(lastSeason)):(gdEsc(lastSeason)+' averages · no games yet this season'))+'</div>'
+        +'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;">'+chip('PPG','pts')+chip('RPG','reb')+chip('APG','ast')+chip('EFF/G','eff')+'</div>';
+    }
+    var car=_line(lines.reduce(function(a,x){ Object.keys(a).forEach(function(k){ a[k]+=x.tot[k]; }); return a; },{gp:0,pts:0,reb:0,ast:0,stl:0,blk:0,to:0}));
+    var td=function(v,b){ return '<td style="padding:6px 4px;text-align:center;'+(b?'font-weight:800;color:var(--orange);':'')+'">'+v+'</td>'; };
+    var rowsHtml=lines.slice().reverse().map(function(x){
+      return '<tr style="border-top:1px solid var(--line);'+(x.e.base===CT_BASE?'background:rgba(255,92,0,0.08);':'')+'"><td style="padding:6px 4px;text-align:left;"><div style="color:#fff;font-weight:700;">'+gdEsc(_shortSeason(x.e))+'</div><div style="font-size:10px;color:var(--muted);">'+gdEsc(_divisionOf(x.e))+' · '+gdEsc(x.team)+'</div></td>'
+        +td(x.l.gp)+td(x.l.pts.toFixed(1),1)+td(x.l.reb.toFixed(1))+td(x.l.ast.toFixed(1))+td(x.l.stl.toFixed(1))+td(x.l.blk.toFixed(1))+td(x.l.eff.toFixed(1))+'</tr>';
+    }).join('');
+    el.innerHTML=head+chips
+      +'<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;color:var(--white);"><thead><tr style="color:var(--muted);font-size:10px;letter-spacing:1px;">'
+      +'<th style="text-align:left;padding:4px;">SEASON</th><th>GP</th><th>PPG</th><th>RPG</th><th>APG</th><th>SPG</th><th>BPG</th><th>EFF/G</th></tr></thead><tbody>'+rowsHtml
+      +'<tr style="border-top:2px solid var(--line);"><td style="padding:6px 4px;text-align:left;color:#fff;font-weight:800;">Career</td>'+td(car.gp)+td(car.pts.toFixed(1),1)+td(car.reb.toFixed(1))+td(car.ast.toFixed(1))+td(car.stl.toFixed(1))+td(car.blk.toFixed(1))+td(car.eff.toFixed(1))+'</tr>'
+      +'</tbody></table></div><div style="font-size:10px;color:var(--muted);margin-top:8px;">Regular season only. Matched by name; a first name alone only counts on the same team.</div>';
+  });
+}
+
+// ── Player Stats → Compare: this season against an earlier one ──
+var _cmpBase=null, _cmpAll=false;
+function _divKey(e){
+  var l=(_divisionOf(e)||e.label||'').toLowerCase();
+  if(/40/.test(l)) return '40'; if(/35/.test(l)) return '35';
+  if(/6\D{0,3}[23]/.test(l)) return /rec/.test(l)?'62rec':'62';
+  return l;
+}
+function _defaultCmpBase(){
+  var list=_seasonEntries(), ci=list.map(function(e){ return e.base; }).indexOf(CT_BASE), cur=list[ci];
+  var earlier=list.slice(0,ci).filter(function(e){ return _seasonOf(e)!==_seasonOf(cur); });
+  if(!earlier.length) earlier=list.filter(function(e){ return e.base!==CT_BASE; });
+  var k=_divKey(cur);
+  var same=earlier.filter(function(e){ return _divKey(e)===k; });
+  if(!same.length) same=earlier.filter(function(e){ return _divKey(e).slice(0,2)===k.slice(0,2); });
+  var pick=(same.length?same:earlier).slice(-1)[0];
+  return pick?pick.base:null;
+}
+function setCmpBase(v){ _cmpBase=v; renderCompare(); }
+function _leagueNums(rows,stands){
+  var pf=0,gp=0; Object.keys(stands||{}).forEach(function(n){ var x=stands[n]||{}; pf+=Number(x.pf)||0; gp+=(Number(x.w)||0)+(Number(x.l)||0); });
+  var played=rows.filter(function(r){ return (r.s.gp||0)>0; }), g20=0, dd=0, pts=0, pg=0;
+  played.forEach(function(r){ toArr(r.s.games).forEach(function(g){ if(g&&(Number(g.pts)||0)>=20) g20++; }); dd+=ddtdCounts(r).dd; pts+=r.s.pts||0; pg+=r.s.gp||0; });
+  return {teamPpg:gp?pf/gp:0, ten:played.filter(function(r){ return (r.s.pts||0)/r.s.gp>=10; }).length, g20:g20, dd:dd, plPpg:pg?pts/pg:0, players:played.length, games:gp/2};
+}
+function renderCompare(){
+  var el=document.getElementById('cmp-section'); if(!el) return;
+  var list=_seasonEntries(), others=list.filter(function(e){ return e.base!==CT_BASE; }).reverse();
+  if(!others.length){ el.innerHTML='<div class="stats-card" style="padding:20px;color:var(--muted);font-size:13px;">No earlier seasons to compare with yet.</div>'; return; }
+  if(!_cmpBase || !others.some(function(e){ return e.base===_cmpBase; })) _cmpBase=_defaultCmpBase()||others[0].base;
+  var then=others.filter(function(e){ return e.base===_cmpBase; })[0], cur=list.filter(function(e){ return e.base===CT_BASE; })[0];
+  var sel='<select onchange="setCmpBase(this.value)" style="background:var(--dark2);color:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;max-width:100%;">'
+    +others.map(function(e){ return '<option value="'+gdEsc(e.base)+'"'+(e.base===_cmpBase?' selected':'')+'>'+gdEsc(e.label||_seasonOf(e))+'</option>'; }).join('')+'</select>';
+  el.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;font-size:12px;color:var(--muted);">Compare this season with '+sel+'</div><div id="cmp-body" style="color:var(--muted);font-size:13px;">Loading…</div>';
+  var q=((document.getElementById('p-search')||{}).value||'').toLowerCase();
+  Promise.all([loadSeasonRows(CT_BASE),loadSeasonRows(_cmpBase)]).then(function(res){
+    var body=document.getElementById('cmp-body'); if(!body || _cmpBase!==then.base) return;
+    var nowRows=getAllPlayers(), thenRows=res[1].rows.filter(function(r){ return (r.s.gp||0)>0; });
+    var A=_leagueNums(nowRows,standings||{}), B=_leagueNums(thenRows,res[1].standings), live=A.players>0;
+    var thenName=gdEsc(_seasonOf(then));
+    var card=function(lbl,a,b,dp){
+      return '<div style="background:var(--dark2);border:1px solid var(--line);border-radius:10px;padding:12px;"><div style="font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;">'+lbl+'</div>'
+        +'<div style="font-size:24px;font-weight:900;color:#fff;font-family:\'Barlow Condensed\',sans-serif;">'+(live?a.toFixed(dp):'—')+'</div>'
+        +'<div style="font-size:11px;color:var(--muted);">'+thenName+': '+b.toFixed(dp)+(live?' '+_delta(a,b,dp):'')+'</div></div>';
+    };
+    var html='<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">LEAGUE AT A GLANCE · this season'+(live?'':' (no games yet)')+' vs '+thenName+'</div>'
+      +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:22px;">'
+      +card('Team points / game',A.teamPpg,B.teamPpg,1)+card('Player points / game',A.plPpg,B.plPpg,1)+card('Players at 10+ PPG',A.ten,B.ten,0)+card('20-point games',A.g20,B.g20,0)+card('Double-doubles',A.dd,B.dd,0)+'</div>';
+    var ret=[]; nowRows.forEach(function(r){
+      var m=_matchRows(thenRows,r.p.name,r.teamName); if(!m.length) return;
+      var b=_line(_sum(m)), a=_line(r.s); ret.push({r:r,a:a,b:b,d:a.eff-b.eff});
+    });
+    if(q) ret=ret.filter(function(x){ return x.r.p.name.toLowerCase().indexOf(q)>=0||x.r.teamName.toLowerCase().indexOf(q)>=0; });
+    var cell=function(x,k){ return '<td>'+(live&&x.a.gp?('<div style="color:#fff;font-weight:700;">'+x.a[k].toFixed(1)+'</div>'+_delta(x.a[k],x.b[k])):'')+'<div style="font-size:10px;color:var(--muted);">'+(live&&x.a.gp?'was ':'')+x.b[k].toFixed(1)+'</div></td>'; };
+    if(ret.length){
+      ret.sort(function(x,y){ return live?((y.a.gp?y.d:-99)-(x.a.gp?x.d:-99)):(y.b.eff-x.b.eff); });
+      html+='<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">RETURNING PLAYERS ('+ret.length+') · '+(live?'sorted by biggest jump in EFF per game':'their '+thenName+' averages')+'</div>'
+        +'<div class="stats-card"><table><thead><tr><th style="text-align:left;">Player</th><th>GP</th><th>PPG</th><th>RPG</th><th>APG</th><th>EFF/G</th></tr></thead><tbody>'
+        +ret.slice(0,_cmpAll?ret.length:15).map(function(x,i){
+          return '<tr><td style="text-align:left;cursor:pointer;" onclick="showPlayerModal('+JSON.stringify(x.r).replace(/"/g,'&quot;')+')"><div style="color:var(--orange);text-decoration:underline;font-weight:700;">'+(live&&i<3&&x.d>0?'🚀 ':'')+gdEsc(x.r.p.name)+'</div><div style="font-size:10px;color:var(--muted);">'+gdEsc(x.r.teamName)+'</div></td>'
+            +'<td>'+(live?x.a.gp+'<div style="font-size:10px;color:var(--muted);">was '+x.b.gp+'</div>':x.b.gp)+'</td>'+cell(x,'pts')+cell(x,'reb')+cell(x,'ast')+cell(x,'eff')+'</tr>';
+        }).join('')+'</tbody></table></div>'
+        +(ret.length>15?'<div style="text-align:center;margin-top:8px;"><button class="stat-tab" onclick="_cmpAll=!_cmpAll;renderCompare()">'+(_cmpAll?'Show top 15':'Show all '+ret.length)+'</button></div>':'');
+    } else {
+      html+='<div style="font-size:13px;color:var(--muted);margin-bottom:18px;">No players on this season\'s rosters match anyone from '+thenName+' yet.</div>';
+    }
+    // leaders back then (per game, at least half of the most games anyone played)
+    var maxGp=thenRows.reduce(function(m,r){ return Math.max(m,r.s.gp||0); },0), need=Math.ceil(maxGp/2);
+    var elig=thenRows.filter(function(r){ return (r.s.gp||0)>=need; }).map(function(r){ return {r:r,l:_line(r.s)}; });
+    var lead=function(k,lbl){
+      var top=elig.slice().sort(function(x,y){ return y.l[k]-x.l[k]; }).slice(0,5);
+      return '<div style="background:var(--dark2);border:1px solid var(--line);border-radius:10px;padding:12px;"><div style="font-size:11px;color:var(--orange);font-weight:800;letter-spacing:1px;margin-bottom:6px;">'+lbl+'</div>'
+        +top.map(function(x,i){ return '<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;"><span style="color:#fff;">'+(i+1)+'. '+gdEsc(x.r.p.name)+' <span style="color:var(--muted);font-size:10px;">'+gdEsc(x.r.teamName)+'</span></span><b style="color:#fff;">'+x.l[k].toFixed(1)+'</b></div>'; }).join('')+'</div>';
+    };
+    if(elig.length) html+='<div style="font-size:12px;color:var(--muted);margin:22px 0 8px;">'+thenName+' LEADERS · per game, '+need+'+ games</div>'
+      +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">'+lead('pts','POINTS')+lead('reb','REBOUNDS')+lead('ast','ASSISTS')+lead('eff','EFFICIENCY')+'</div>';
+    html+='<div style="font-size:10px;color:var(--muted);margin-top:12px;">Regular season only. Players are matched by name; a first name alone only counts on the same team.</div>';
+    body.innerHTML=html;
+  });
 }
 
 // ── LOCATIONS ──

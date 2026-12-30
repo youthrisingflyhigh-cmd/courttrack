@@ -1,7 +1,7 @@
 // CourtTrack Service Worker — Offline Mode
 // Caches admin.html and Firebase SDKs so game night works without WiFi
 
-const CACHE = 'squadbox-v3';
+const CACHE = 'squadbox-v4';
 
 const PRECACHE = [
   '/admin.html',
