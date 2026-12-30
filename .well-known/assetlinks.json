@@ -1,8 +1,11 @@
 [{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "org.southbayhoops.squadbox",
-        "sha256_cert_fingerprints": ["60:79:7C:5F:F0:8A:33:4B:28:DC:5D:6A:4E:2B:2A:7E:7C:24:AE:0F:E4:6B:6C:C4:81:0B:13:E4:E9:CC:D5:E2"]
-      }
-    }]
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "org.southbayhoops.squadbox",
+    "sha256_cert_fingerprints": [
+      "54:27:27:BC:18:C7:B1:1F:6C:3D:88:73:F5:0D:D7:8D:FB:28:79:0C:48:25:6D:0A:E5:19:69:F7:5F:A3:1E:D8",
+      "60:79:7C:5F:F0:8A:33:4B:28:DC:5D:6A:4E:2B:2A:7E:7C:24:AE:0F:E4:6B:6C:C4:81:0B:13:E4:E9:CC:D5:E2"
+    ]
+  }
+}]
