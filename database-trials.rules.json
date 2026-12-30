@@ -109,6 +109,28 @@
           ".validate": "newData.val() === true"
         }
       }
+    },
+    "checkins": {
+      ".read": true,
+      "$base": {
+        "$date": {
+          "$team": {
+            "$num": {
+              ".write": "$base.length <= 120 && $date.length === 10 && $team.length <= 60 && $num.length <= 10",
+              ".validate": "newData.hasChildren(['s','t']) && (newData.child('s').val() === 'in' || newData.child('s').val() === 'out') && newData.child('t').isNumber()",
+              "s": {
+                ".validate": true
+              },
+              "t": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

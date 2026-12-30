@@ -293,6 +293,14 @@ tr:hover td{background:rgba(255,255,255,0.025);}
 .myt-row b{color:var(--white);}
 .myt-chip{background:var(--dark2);border:1px solid #333;border-radius:8px;padding:8px 10px;flex:1;min-width:140px;}
 .myt-chip span{display:block;font-size:10px;font-weight:800;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-bottom:2px;}
+.myt-ci{background:rgba(255,92,0,.08);border:1px solid rgba(255,92,0,.35);border-radius:8px;padding:10px 12px;margin-top:10px;display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;}
+.myt-ci b{color:var(--white);}
+.myt-ci button{background:var(--orange);border:0;color:#fff;font-weight:800;border-radius:8px;padding:9px 14px;cursor:pointer;font-family:inherit;font-size:13px;}
+.ci-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid #2a2a2a;border-radius:8px;margin-top:6px;background:var(--dark2);}
+.ci-row .n{flex:1;color:#fff;font-weight:600;font-size:14px;}
+.ci-row button{padding:7px 12px;border-radius:7px;border:1px solid #444;background:none;color:var(--light);font-weight:800;font-size:12px;cursor:pointer;}
+.ci-row button.in.on{background:#16a34a;border-color:#16a34a;color:#fff;}
+.ci-row button.out.on{background:#dc2626;border-color:#dc2626;color:#fff;}
 .myt-change{background:none;border:none;color:var(--muted);font-size:12px;text-decoration:underline;cursor:pointer;padding:0;margin-top:10px;}
 .myt select{width:100%;margin-top:8px;padding:10px;background:var(--dark2);border:1px solid #444;color:#fff;border-radius:8px;font-size:15px;}
 .myt-hl td{background:rgba(255,92,0,.10)!important;}
@@ -1789,7 +1797,62 @@ function renderMyTeam(){
     +'<div class="myt-name" onclick="openTeamDetail(\''+esc(mine).replace(/'/g,"\\'")+'\')">'+esc(mine)+'</div></div>'
     +'<div class="myt-rec">'+rec+'<small>RECORD</small></div></div>'
     +'<div class="myt-row">'+nextHtml+lastHtml+'</div>'
+    +checkinHtml(next,mine)
     +'<button class="myt-change" onclick="setMyTeam(\'\')">Change team</button></div>';
+}
+
+// ── GAME CHECK-IN ── players say In/Out before a game so the score table can start right away.
+// Saved in the separate squadbox-trials database (never the league's), per division / game date / team / jersey number.
+var _ci={path:null,data:{}};
+function _ciDateKey(d){ var m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(d||''); return m?(m[3]+'-'+('0'+m[1]).slice(-2)+'-'+('0'+m[2]).slice(-2)):''; }
+function _ciBase(){ return String(CT_BASE).replace(/[.#$\[\]\/]/g,'~').slice(0,120); }
+function _ciTeamObj(name){ var n=normTeam(name); return teams.filter(function(t){ return t&&normTeam(t.name)===n; })[0]; }
+function checkinHtml(next,mine){
+  if(!next) return '';
+  var dk=_ciDateKey(next.date); if(!dk) return '';
+  var gd=new Date(dk+'T23:59:00'), now=new Date();
+  if(gd<now || gd-now>7*86400000) return '';                       // open the week of the game
+  var t=_tdb(); if(!t) return '';
+  var path='checkins/'+_ciBase()+'/'+dk+'/'+normTeam(mine);
+  if(_ci.path!==path){
+    if(_ci.ref) _ci.ref.off();
+    _ci={path:path,data:{},ref:t.ref(path),game:next,team:mine};
+    _ci.ref.on('value',function(s){ _ci.data=s.val()||{}; try{ renderMyTeam(); }catch(e){} var o=document.getElementById('ci-list'); if(o) renderCheckinList(); },function(){});
+  }
+  _ci.game=next; _ci.team=mine;
+  var tm=_ciTeamObj(mine), roster=(tm&&tm.players)||[], inN=0, outN=0;
+  roster.forEach(function(p){ var c=_ci.data[p.num]; if(c&&c.s==='in') inN++; else if(c&&c.s==='out') outN++; });
+  var me=null; try{ me=localStorage.getItem('sb_me:'+_ciBase()+':'+normTeam(mine)); }catch(e){}
+  var mineC=me!=null&&_ci.data[me]?_ci.data[me].s:'';
+  return '<div class="myt-ci"><div style="font-size:13px;"><b>Game check-in</b> · ✅ '+inN+' in · ❌ '+outN+' out · '+Math.max(0,roster.length-inN-outN)+' no reply'
+    +(mineC?'<br><span style="color:var(--muted);font-size:12px;">You\'re '+(mineC==='in'?'IN ✅':'OUT ❌')+'</span>':'')+'</div>'
+    +'<button onclick="openCheckin()">'+(mineC?'Update':'Are you playing?')+'</button></div>';
+}
+function openCheckin(){
+  if(document.getElementById('sbx-ov')||!_ci.game) return;
+  var g=_ci.game, mine=_ci.team, opp=normTeam(g.home)===normTeam(mine)?g.away:g.home;
+  var o=document.createElement('div'); o.className='sbx-ov'; o.id='sbx-ov';
+  o.onclick=function(e){ if(e.target===o) o.remove(); };
+  o.innerHTML='<div class="sbx-box"><h3>Game check-in</h3><p>'+gdEsc(mine)+' vs '+gdEsc(opp)+' · '+gdEsc(g.date)+(g.time?' · '+gdEsc(g.time):'')+'<br>Find your name and tap In or Out so the score table is ready at tip-off.</p>'
+    +'<div id="ci-list"></div><div class="sbx-row"><button class="go" onclick="document.getElementById(\'sbx-ov\').remove()">Done</button></div></div>';
+  document.body.appendChild(o); renderCheckinList();
+}
+function renderCheckinList(){
+  var el=document.getElementById('ci-list'); if(!el) return;
+  var tm=_ciTeamObj(_ci.team), roster=((tm&&tm.players)||[]).slice().sort(function(a,b){ return (+a.num||0)-(+b.num||0); });
+  if(!roster.length){ el.innerHTML='<p>No roster posted for this team yet.</p>'; return; }
+  el.innerHTML=roster.map(function(p){
+    var c=_ci.data[p.num], s=c&&c.s, k=String(p.num).replace(/'/g,'');
+    return '<div class="ci-row"><span class="n">#'+gdEsc(p.num)+' '+gdEsc(p.name)+'</span>'
+      +'<button class="in'+(s==='in'?' on':'')+'" onclick="setCheckin(\''+k+'\',\'in\')">IN</button>'
+      +'<button class="out'+(s==='out'?' on':'')+'" onclick="setCheckin(\''+k+'\',\'out\')">OUT</button></div>';
+  }).join('');
+}
+function setCheckin(num,s){
+  if(!_ci.ref||!/^[A-Za-z0-9_-]{1,10}$/.test(num)) return;
+  var ref=_ci.ref.child(num), cur=_ci.data[num]&&_ci.data[num].s;
+  try{ localStorage.setItem('sb_me:'+_ciBase()+':'+normTeam(_ci.team),num); }catch(e){}
+  (cur===s?ref.remove():ref.set({s:s,t:Date.now()})).catch(function(){ alert('Couldn\'t save. Try again.'); });
 }
 
 // Resolve the name attached to a given team+number at any point in time —
