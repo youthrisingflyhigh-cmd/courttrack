@@ -24,9 +24,9 @@ input{flex:1;padding:10px;background:var(--dark2);border:1px solid #3a3a3a;color
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:10px 12px;border-radius:9px;font-weight:800;font-size:14px;cursor:pointer;border:1px solid #444;background:var(--dark2);color:var(--light);font-family:inherit;white-space:nowrap;}
 .btn.go{background:var(--orange);border-color:var(--orange);color:#fff;}
 .btn:disabled{opacity:.4;cursor:default;}
-.tools{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:8px;}
-.tool{padding:7px 2px 6px;border-radius:8px;border:1px solid #333;background:var(--dark2);color:#ddd;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:12px;letter-spacing:.3px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;}
-.tool svg{width:26px;height:16px;}
+.tools{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-bottom:8px;}
+.tool{padding:7px 2px 6px;border-radius:8px;border:1px solid #333;background:var(--dark2);color:#ddd;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:11px;letter-spacing:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;}
+.tool svg{width:24px;height:15px;}
 .tool.on{border-color:var(--orange);background:rgba(255,92,0,.14);color:#fff;}
 .courtwrap{background:#111;border:1px solid var(--line);border-radius:12px;overflow:hidden;}
 #court{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none;}
@@ -96,10 +96,11 @@ var TOOLS=[
   ['pass','Pass','<path d="M2 8H20" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/><path d="M18 3L25 8L18 13Z" fill="currentColor"/>'],
   ['dribble','Dribble','<path d="M2 8l3-4 3 8 3-8 3 8 3-8 3 4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19 3L25 8L19 13Z" fill="currentColor"/>'],
   ['screen','Screen','<path d="M2 8H22M22 2V14" stroke="currentColor" stroke-width="2.5" fill="none"/>'],
+  ['shoot','Shoot','<path d="M3 14Q12 -4 22 6" fill="none" stroke="#FF5C00" stroke-width="2" stroke-dasharray="2.5 2.5"/><circle cx="22" cy="7" r="3" fill="none" stroke="#FF5C00" stroke-width="1.5"/>'],
   ['ball','Ball','<circle cx="13" cy="8" r="6" fill="#e8752a"/><path d="M7 8H19M13 2V14" stroke="#000" stroke-width="1"/>'],
   ['erase','Erase','<path d="M6 3L20 13M20 3L6 13" stroke="currentColor" stroke-width="2.5"/>']
 ];
-var TIPS={move:'Drag players to set them up.',cut:'Drag from a player to draw a cut.',pass:'Drag from the ball handler to a teammate.',dribble:'Drag from the ball handler to draw a dribble.',screen:'Drag from a player to where they set the screen.',ball:'Tap a player to give them the ball.',erase:'Tap a line to erase it.'};
+var TIPS={move:'Drag players to set them up.',cut:'Drag from a player to draw a cut.',pass:'Drag from the ball handler to a teammate.',dribble:'Drag from the ball handler to draw a dribble.',screen:'Drag from a player to where they set the screen.',ball:'Tap a player to give them the ball.',shoot:'Tap the player with the ball to shoot.',erase:'Tap a line to erase it.'};
 var IDS_O=['o1','o2','o3','o4','o5'], IDS_X=['x1','x2','x3','x4','x5'];
 var START={o1:[250,345],o2:[425,235],o3:[75,235],o4:[330,115],o5:[170,115],x1:[250,295],x2:[390,205],x3:[110,205],x4:[305,90],x5:[195,90]};
 
@@ -111,6 +112,7 @@ function el(tag,attrs,parent){ var e=document.createElementNS(NS,tag); for(var k
 function snap(){ hist.push(JSON.stringify({P:P,cur:cur})); if(hist.length>60) hist.shift(); updateButtons(); }
 function undo(){ if(!hist.length) return; var h=JSON.parse(hist.pop()); P=h.P; cur=h.cur; render(); }
 function S(){ return P.steps[cur]; }
+function isMove(l){ return l.type==='cut'||l.type==='dribble'||l.type==='screen'; }
 // Auto defense: each X stays between his man (X1 on 1, X2 on 2…) and the basket
 function guard(o){ var dx=250-o[0], dy=52.5-o[1], d=Math.hypot(dx,dy)||1, g=Math.min(42,d*0.45); return [Math.round(o[0]+dx/d*g), Math.round(o[1]+dy/d*g)]; }
 function withD(pos){ if(!P.follow) return pos; var q={}; for(var k in pos) q[k]=pos[k]; IDS_O.forEach(function(id,i){ q[IDS_X[i]]=guard(pos[id]); }); return q; }
@@ -165,6 +167,8 @@ function drawLine(g,ln,alpha){
   var col=ln.from&&ln.from[0]==='x'?'#5b9bff':'#f2f2f2', op=alpha==null?1:alpha, pts=ln.pts;
   if(pts.length<2) return;
   var m=col==='#f2f2f2'?'url(#ahW)':'url(#ahB)';
+  if(ln.type==='shot'){ var a0=pts[0], b0=pts[pts.length-1], mx=(a0[0]+b0[0])/2, my=(a0[1]+b0[1])/2, dx=b0[0]-a0[0], dy=b0[1]-a0[1], n0=Math.hypot(dx,dy)||1;
+    el('path',{d:'M'+a0[0]+' '+a0[1]+' Q'+(mx-dy/n0*40)+' '+(my+dx/n0*40)+' '+b0[0]+' '+b0[1],fill:'none',stroke:'#FF5C00','stroke-width':3.5,'stroke-dasharray':'2 8','stroke-linecap':'round','marker-end':'url(#ahO)',opacity:op},g); return; }
   if(ln.type==='dribble'){ var z=zigzag(pts); el('polyline',{points:z.map(function(p){return p.join(',');}).join(' '),fill:'none',stroke:col,'stroke-width':3.5,'stroke-linejoin':'round','marker-end':m,opacity:op},g); }
   else if(ln.type==='screen'){
     el('path',{d:smoothD(pts),fill:'none',stroke:col,'stroke-width':4,'stroke-linecap':'round',opacity:op},g);
@@ -175,12 +179,13 @@ function drawLine(g,ln,alpha){
 }
 
 // ── RENDER ──
+var ballR=8;
 function render(posOverride,ballAt,ghostLines){
   var st=S(), pos=withD(posOverride||st.pos), H=P.full?940:470;
   svg.setAttribute('viewBox','0 0 500 '+H);
   while(svg.firstChild) svg.removeChild(svg.firstChild);
   var defs=el('defs',{},svg);
-  [['ahW','#f2f2f2'],['ahB','#5b9bff']].forEach(function(m){ var mk=el('marker',{id:m[0],viewBox:'0 0 10 10',refX:6,refY:5,markerWidth:4,markerHeight:4,orient:'auto'},defs); el('path',{d:'M0 0L10 5L0 10z',fill:m[1]},mk); });
+  [['ahW','#f2f2f2'],['ahB','#5b9bff'],['ahO','#FF5C00']].forEach(function(m){ var mk=el('marker',{id:m[0],viewBox:'0 0 10 10',refX:6,refY:5,markerWidth:4,markerHeight:4,orient:'auto'},defs); el('path',{d:'M0 0L10 5L0 10z',fill:m[1]},mk); });
   drawCourt(el('g',{},svg));
   var lg=el('g',{},svg);
   (ghostLines||st.lines).forEach(function(ln){ if(!P.showD&&ln.from&&ln.from[0]==='x') return; drawLine(lg,ln,ghostLines?0.3:1); });
@@ -191,7 +196,7 @@ function render(posOverride,ballAt,ghostLines){
     el('circle',{cx:p[0],cy:p[1],r:18,fill:'#0f0f0f',stroke:'#FF5C00','stroke-width':3.5},tg);
     var t=el('text',{x:p[0],y:p[1]+8,'text-anchor':'middle','font-family':'Barlow Condensed, sans-serif','font-weight':900,'font-size':24,fill:'#fff'},tg); t.textContent=id[1]; });
   var bp=ballAt||(st.ball&&pos[st.ball]?[pos[st.ball][0]+15,pos[st.ball][1]-15]:null);
-  if(bp){ el('circle',{cx:bp[0],cy:bp[1],r:8,fill:'#e8752a',stroke:'#1a1a1a','stroke-width':1.5},tg); el('path',{d:'M'+(bp[0]-8)+' '+bp[1]+'H'+(bp[0]+8)+'M'+bp[0]+' '+(bp[1]-8)+'V'+(bp[1]+8),stroke:'#1a1a1a','stroke-width':1.2},tg); }
+  if(bp){ var R=ballR; el('circle',{cx:bp[0],cy:bp[1],r:R,fill:'#e8752a',stroke:'#1a1a1a','stroke-width':1.5},tg); el('path',{d:'M'+(bp[0]-R)+' '+bp[1]+'H'+(bp[0]+R)+'M'+bp[0]+' '+(bp[1]-R)+'V'+(bp[1]+R),stroke:'#1a1a1a','stroke-width':1.2},tg); }
   document.getElementById('stepLbl').textContent='Step '+(cur+1)+' of '+P.steps.length;
   document.getElementById('pname').value=P.name||'';
   document.getElementById('bCourt').textContent=P.full?'Half court':'Full court';
@@ -227,6 +232,7 @@ svg.addEventListener('pointerdown',function(e){
   var p=pt(e), st=S(); e.preventDefault();
   if(tool==='move'){ var id=hitToken(p); if(id){ snap(); drag={id:id}; svg.setPointerCapture(e.pointerId); } return; }
   if(tool==='ball'){ var b=hitToken(p,true); if(b){ snap(); st.ball=b; render(); } return; }
+  if(tool==='shoot'){ var sh=hitToken(p,true); if(!sh) return; if(sh!==st.ball){ flash(st.ball?'Only the player with the ball (#'+st.ball[1]+') can shoot.':'Give someone the ball first.'); return; } snap(); st.lines=st.lines.filter(function(l){ return l.type!=='shot'; }); st.lines.push({type:'shot',from:sh,pts:[st.pos[sh].slice(),[250,62]]}); render(); return; }
   if(tool==='erase'){ var i=hitLine(p); if(i>=0){ snap(); st.lines.splice(i,1); render(); } return; }
   var from=hitToken(p);
   if((tool==='pass'||tool==='dribble') && from!==st.ball){ flash(st.ball?'Start '+tool+'es from the player with the ball (#'+st.ball[1]+').':'Give someone the ball first.'); return; }
@@ -246,7 +252,7 @@ function endDrag(e){
     if(tot>=24){
       if(ln.type==='pass'){ var tgt=nearestO(q[q.length-1],ln.from); if(tgt) q[q.length-1]=[S().pos[tgt][0],S().pos[tgt][1]]; ln.pts=[q[0],q[q.length-1]]; }
       if(q.length>40) ln.pts=q.filter(function(_,i){ return i%2===0||i===q.length-1; });
-      snap(); S().lines=S().lines.filter(function(l){ return !(ln.from && l.from===ln.from && l.type!=='pass' && ln.type!=='pass'); }); S().lines.push(ln);
+      snap(); S().lines=S().lines.filter(function(l){ return !(ln.from && l.from===ln.from && isMove(l) && isMove(ln)); }); S().lines.push(ln);
     }
   }
   drag=null; render();
@@ -258,8 +264,9 @@ var _ft=null; function flash(m){ var t=document.getElementById('tip'); t.textCon
 // ── STEPS ──
 function after(st){ // where everyone ends up once this step's lines are run
   var pos=JSON.parse(JSON.stringify(st.pos)), ball=st.ball;
-  st.lines.forEach(function(l){ if(l.from && l.type!=='pass') pos[l.from]=l.pts[l.pts.length-1].slice(); });
+  st.lines.forEach(function(l){ if(l.from && isMove(l)) pos[l.from]=l.pts[l.pts.length-1].slice(); });
   st.lines.forEach(function(l){ if(l.type==='pass' && l.from===ball){ var e=l.pts[l.pts.length-1], best=null, bd=1e9; IDS_O.forEach(function(id){ if(id===l.from) return; var d=Math.hypot(pos[id][0]-e[0],pos[id][1]-e[1]); var d0=Math.hypot(st.pos[id][0]-e[0],st.pos[id][1]-e[1]); d=Math.min(d,d0); if(d<bd){ bd=d; best=id; } }); if(best) ball=best; } });
+  st.lines.forEach(function(l){ if(l.type==='shot' && l.from===ball) ball=null; });
   return {pos:pos,ball:ball};
 }
 function addStep(){
@@ -285,11 +292,15 @@ function startPlay(){
     if(t0===null) t0=ts;
     var st=P.steps[i], t=Math.min(1,(ts-t0)/DUR), e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
     var target=P.steps[i+1]?P.steps[i+1].pos:after(st).pos, pos={};
-    for(var id in st.pos){ var ln=st.lines.filter(function(l){ return l.from===id && l.type!=='pass'; })[0];
+    for(var id in st.pos){ var ln=st.lines.filter(function(l){ return l.from===id && isMove(l); })[0];
       pos[id]=ln?along(ln.pts,e):[st.pos[id][0]+(target[id][0]-st.pos[id][0])*e, st.pos[id][1]+(target[id][1]-st.pos[id][1])*e]; }
     var pass=st.lines.filter(function(l){ return l.type==='pass'&&l.from===st.ball; })[0], ballAt=null;
     if(pass){ var pt2=Math.max(0,Math.min(1,(t-.45)/.4)); if(pt2>0&&pt2<1) ballAt=along(pass.pts,pt2); else { var holder=pt2>=1?(P.steps[i+1]?P.steps[i+1].ball:after(st).ball):st.ball; ballAt=[pos[holder][0]+15,pos[holder][1]-15]; } }
-    cur=i; render(pos,ballAt,st.lines);
+    var shot=st.lines.filter(function(l){ return l.type==='shot'; })[0]; ballR=8;
+    if(shot){ var sh=(pass?after({pos:st.pos,ball:st.ball,lines:st.lines.filter(function(l){ return l.type!=='shot'; })}).ball:st.ball);
+      if(shot.from===sh){ var st2=Math.max(0,Math.min(1,(t-(pass?.8:.45))/(pass?.2:.45)));
+        if(st2>0){ var a1=pos[shot.from], b1=[250,58]; ballAt=[a1[0]+(b1[0]-a1[0])*st2, a1[1]+(b1[1]-a1[1])*st2]; ballR=8+9*Math.sin(Math.PI*st2); } } }
+    cur=i; render(pos,ballAt,st.lines); ballR=8;
     if(t>=1){ i++; t0=null; if(i>=P.steps.length || (i===P.steps.length-1 && !P.steps[i].lines.length)){ playing.raf=null; setTimeout(function(){ if(playing){ playing=null; cur=Math.min(i,P.steps.length-1); document.getElementById('bPlay').textContent='▶ Run play'; render(); } },500); return; } }
     playing.raf=requestAnimationFrame(frame);
   }
@@ -332,7 +343,7 @@ function sharePlay(){
 function num(v,max){ v=+v; return isFinite(v)?Math.max(0,Math.min(max,Math.round(v))):0; }
 function clean(o){ // never trust a shared link: rebuild the play from checked values only
   try{
-    var full=!!o.full, H=full?940:470, ids=IDS_O.concat(IDS_X), types=['cut','pass','dribble','screen'];
+    var full=!!o.full, H=full?940:470, ids=IDS_O.concat(IDS_X), types=['cut','pass','dribble','screen','shot'];
     var steps=(o.steps||[]).slice(0,20).map(function(st){
       var pos={}; ids.forEach(function(id){ var q=(st.pos||{})[id]||START[id]; pos[id]=[num(q[0],500),num(q[1],H)]; });
       var lines=(st.lines||[]).slice(0,40).filter(function(l){ return l&&types.indexOf(l.type)>=0&&Array.isArray(l.pts)&&l.pts.length>=2; }).map(function(l){
