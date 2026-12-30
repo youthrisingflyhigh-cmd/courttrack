@@ -32,6 +32,9 @@ textarea{min-height:120px;}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:13px 16px;border-radius:9px;font-weight:800;font-size:15px;cursor:pointer;border:1px solid #444;background:var(--dark2);color:var(--light);font-family:inherit;}
 .btn.go{background:var(--orange);border-color:var(--orange);color:#fff;}
 .btn.block{width:100%;}
+.btn.gg{background:#fff;color:#1f1f1f;border-color:#fff;}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:14px 0 2px;}
+.or:before,.or:after{content:'';flex:1;height:1px;background:#333;}
 .btn:disabled{opacity:.45;cursor:default;}
 .row{display:flex;gap:10px;}
 .row>*{flex:1;}
@@ -145,6 +148,8 @@ function renderStart(){
    +'<p class="muted">Pick your sport, add your two teams, keep score from your phone, and get a full box score with player stats — the same tools Southbay Hoops uses every game night.</p>'
    +'<div class="card"><div style="font-size:13px;line-height:1.7;">✅ Your own teams and players<br>✅ Basketball, baseball/softball, soccer, football and hockey<br>✅ Live scoring and play-by-play<br>✅ Box score and player stats<br>⏳ Trial: 2 teams, 3 games, saved on this phone for 24 hours</div></div>'
    +'<div class="card"><h2>Start your trial</h2>'
+   +'<button class="btn gg block" id="su-g" onclick="googleFill()"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continue with Google</button>'
+   +'<div class="or" id="su-or">or type it in</div>'
    +'<label>Your name</label><input id="su-name" maxlength="60" autocomplete="name">'
    +'<label>Email</label><input id="su-email" type="email" maxlength="100" autocomplete="email">'
    +'<label>Sport</label><select id="su-sport">'+SPORT_ORDER.map(function(k){ return '<option value="'+k+'">'+SPORTS[k].icon+' '+SPORTS[k].name+'</option>'; }).join('')+'</select>'
@@ -154,6 +159,26 @@ function renderStart(){
    +'<div class="err" id="su-err"></div>'
    +'<button class="btn go block" id="su-go" onclick="signup()">Start free trial</button>'
    +'<p class="muted" style="font-size:11px;margin:10px 0 0;">We use your sign-up to reach out about SquadBox and to see how the trial gets used (games and stats entered — never your players\' names). Your teams and games stay on your phone and are deleted after 24 hours. <a href="privacy.html">Privacy policy</a></p></div>');
+}
+// ── GOOGLE SIGN-IN (optional — fills name + email) ──
+function gDone(u){
+  if(!u||u.isAnonymous) return;
+  var n=document.getElementById('su-name'), e=document.getElementById('su-email'); if(!n||!e) return;
+  if(u.displayName) n.value=u.displayName.slice(0,60);
+  if(u.email){ e.value=u.email.slice(0,100); }
+  var b=document.getElementById('su-g'); if(b){ b.innerHTML='✓ Signed in as '+esc(u.email||u.displayName||'Google user'); b.disabled=true; }
+  var o=document.getElementById('su-or'); if(o) o.textContent='check your details';
+  var l=document.getElementById('su-league'); if(l&&!l.value) l.focus();
+}
+function googleFill(){
+  var er=document.getElementById('su-err'); er.textContent='';
+  if(!window.firebase||!firebase.auth){ er.textContent='Google sign-in isn\'t available right now — type your details instead.'; return; }
+  var pr=new firebase.auth.GoogleAuthProvider(); pr.setCustomParameters({prompt:'select_account'});
+  firebase.auth().signInWithPopup(pr).then(function(r){ gDone(r.user); }).catch(function(err){
+    var c=err&&err.code||'';
+    if(c==='auth/popup-blocked'||c==='auth/operation-not-supported-in-this-environment'||c==='auth/web-storage-unsupported'){ firebase.auth().signInWithRedirect(pr).catch(function(){ er.textContent='Couldn\'t open Google sign-in — type your details instead.'; }); return; }
+    if(c!=='auth/popup-closed-by-user'&&c!=='auth/cancelled-popup-request') er.textContent='Google sign-in didn\'t finish — you can type your details instead.';
+  });
 }
 function signup(){
   function v(id){ return (document.getElementById(id).value||'').trim(); }
@@ -171,7 +196,9 @@ function signup(){
   if(!db || (hp&&hp.value) || Date.now()-PAGE_T<3000){ start(null); return; }
   var rec={name:d.name,email:d.email,league:d.league,type:d.type,sport:d.sport,t:d.t,games:0,finished:0,events:0,lastActive:d.t};
   // Each phone gets an invisible anonymous ID; the database allows one sign-up per ID every 10 minutes
-  firebase.auth().signInAnonymously().then(function(c){
+  var cu=firebase.auth().currentUser, viaG=!!(cu&&!cu.isAnonymous);
+  if(viaG) rec.via='google';
+  (viaG?Promise.resolve({user:cu}):firebase.auth().signInAnonymously()).then(function(c){
     var uid=c.user.uid, key=db.ref('trials').push().key, u={};
     rec.uid=uid; u['trials/'+key]=rec; u['limits/'+uid]=firebase.database.ServerValue.TIMESTAMP;
     return db.ref().update(u).then(function(){ start(key); });
@@ -486,7 +513,7 @@ function sendRequest(){
 
 // ── BOOT ──
 S=load();
-if(!S) renderStart(); else if(!S.teams.length) renderSetup(); else {
+if(!S){ renderStart(); try{ firebase.auth().getRedirectResult().then(function(r){ if(r&&r.user) gDone(r.user); }).catch(function(){}); }catch(e){} } else if(!S.teams.length) renderSetup(); else {
   var live=S.games.filter(function(g){ return g.status==='live'; }).pop();
   if(live) openGame(live.id); else renderHome();
 }
