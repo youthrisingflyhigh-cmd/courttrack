@@ -1428,6 +1428,11 @@ BYE: Ohana, AIM
     <p style="font-size:11px;color:var(--muted);margin-top:8px;">Counts phones/browsers that opened SquadBox (player page). Anonymous — no names. Counting started Dec 29, 2026.</p>
   </div>
   <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header"><h3>🧪 Trial users</h3><button class="btn btn-sm" onclick="loadTrials()">Refresh</button></div>
+    <div id="trials-box" style="padding:4px 2px;font-size:13px;color:var(--muted);">Loading…</div>
+    <p style="font-size:11px;color:var(--muted);margin-top:8px;">People who signed up at stats.southbayhoops.org/try.html, with how much they used it. Their teams and players stay on their phone only.</p>
+  </div>
+  <div class="card" style="margin-bottom:1.5rem;">
     <div class="card-header"><h3>🙋 League requests</h3><button class="btn btn-sm" onclick="loadInterest()">Refresh</button></div>
     <div id="interest-box" style="padding:4px 2px;font-size:13px;color:var(--muted);">Loading…</div>
     <p style="font-size:11px;color:var(--muted);margin-top:8px;">From "Get SquadBox for your league" in the app. Only admins can see these.</p>
@@ -9905,6 +9910,23 @@ document.addEventListener('click', function(e){
 // ── APP USAGE (active users) ──
 function _usPad(n){ return (n<10?'0':'')+n; }
 function _usWeek(d){ var t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); var day=t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-day); var y=t.getUTCFullYear(); var w=Math.ceil(((t-Date.UTC(y,0,1))/86400000+1)/7); return y+'-W'+_usPad(w); }
+function loadTrials(){
+  var box=document.getElementById('trials-box'); if(!box||!db) return;
+  function e(x){ return (x==null?'':String(x)).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+  function ago(t){ if(!t) return ''; var m=Math.round((Date.now()-t)/60000); return m<60?m+'m ago':m<1440?Math.round(m/60)+'h ago':Math.round(m/1440)+'d ago'; }
+  db.ref('trials').once('value').then(function(s){
+    var rows=[]; s.forEach(function(c){ rows.push(c.val()||{}); });
+    rows.sort(function(a,b){ return (b.t||0)-(a.t||0); });
+    if(!rows.length){ box.innerHTML='No trial sign-ups yet.'; return; }
+    var used=rows.filter(function(r){ return (r.games||0)>0; }).length, fin=rows.filter(function(r){ return (r.finished||0)>0; }).length;
+    var stat=function(n,l){ return '<div style="background:var(--dark3);border:1px solid #333;border-radius:8px;padding:10px 14px;"><div style="font-size:26px;font-weight:900;color:var(--white);">'+n+'</div><div style="font-size:11px;font-weight:700;letter-spacing:1px;">'+l+'</div></div>'; };
+    box.innerHTML='<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;">'+stat(rows.length,'SIGNED UP')+stat(used,'STARTED A GAME')+stat(fin,'FINISHED A GAME')+'</div>'
+      +rows.map(function(r){ return '<div style="border-top:1px solid #2a2a2a;padding:8px 0;"><b style="color:var(--white);">'+e(r.league)+'</b> · '+e(r.type||'')
+        +'<br>'+e(r.name)+' · <a href="mailto:'+e(r.email)+'" style="color:var(--orange);">'+e(r.email)+'</a>'
+        +'<br><span style="color:var(--light);">'+(r.games||0)+' games · '+(r.finished||0)+' finished · '+(r.events||0)+' stats entered</span> · signed up '+(r.t?new Date(r.t).toLocaleDateString():'')+' · last active '+ago(r.lastActive)+'</div>'; }).join('');
+  }).catch(function(err){ box.textContent='Could not load trials ('+(err&&err.message||err)+').'; });
+}
+
 function loadInterest(){
   var box=document.getElementById('interest-box'); if(!box||!db) return;
   function e(x){ return (x==null?'':String(x)).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
@@ -9946,7 +9968,7 @@ function showPage(p){
   var sub=(p==='teams'||p==='players')?p:null;     // Teams and Players are two tabs on one page
   document.getElementById('page-'+(sub?'teams':p)).classList.add('active');
   document.body.classList.toggle('on-track',p==='track');
-  if(p==='settings'){ try{ loadUsage(); loadInterest(); }catch(e){} }
+  if(p==='settings'){ try{ loadUsage(); loadTrials(); loadInterest(); }catch(e){} }
   var idx={setup:0,schedule:1,track:2,stream:3,threept:4,standings:5,games:6,teams:7,players:8,settings:9,photos:10,registrations:11}[p];
   var tabs=document.querySelectorAll('.nav-tab');
   if(tabs[idx]) tabs[idx].classList.add('active');

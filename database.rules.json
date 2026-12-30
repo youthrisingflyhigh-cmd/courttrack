@@ -118,6 +118,42 @@
         ".write": "!data.exists() && newData.exists()",
         ".validate": "newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 60 && newData.child('email').isString() && newData.child('email').val().length <= 100 && newData.child('league').isString() && newData.child('league').val().length > 0 && newData.child('league').val().length <= 100 && (!newData.child('note').exists() || newData.child('note').val().length <= 400) && newData.child('t').isNumber()"
       }
+    },
+    "trials": {
+      "$id": {
+        ".write": "(!data.exists() && newData.exists()) || (data.exists() && newData.exists() && newData.child('email').val() === data.child('email').val() && newData.child('t').val() === data.child('t').val() && newData.child('name').val() === data.child('name').val() && newData.child('league').val() === data.child('league').val())",
+        ".validate": "newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 60 && newData.child('email').isString() && newData.child('email').val().length <= 100 && newData.child('league').isString() && newData.child('league').val().length > 0 && newData.child('league').val().length <= 100 && newData.child('t').isNumber()",
+        "type": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "games": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+        },
+        "finished": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+        },
+        "events": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000"
+        },
+        "lastActive": {
+          ".validate": "newData.isNumber()"
+        },
+        "name": {
+          ".validate": true
+        },
+        "email": {
+          ".validate": true
+        },
+        "league": {
+          ".validate": true
+        },
+        "t": {
+          ".validate": true
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }
