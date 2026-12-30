@@ -915,6 +915,7 @@ var LEGACY_BASE='ct';
 function getUrlParam(name){
   try{ return new URLSearchParams(window.location.search).get(name); }catch(e){ return null; }
 }
+try{ if(getUrlParam('source')==='app') localStorage.setItem('sbx_in_app','1'); }catch(e){}
 var CT_BASE=getUrlParam('ct')||LEGACY_BASE;
 function ctPath(sub){ return sub?(CT_BASE+'/'+sub):CT_BASE; }
 
