@@ -4516,6 +4516,27 @@ function loadGameDetail(gid,g){
 // photos are optional and non-urgent: ask for them shortly after the page has drawn
 setTimeout(loadPlayerPhotos,700);
 </script>
+<script>
+// Active-user counter: each phone/browser gets a random ID (no name, no
+// personal info) and checks in at most once a day. Admins see the counts
+// in Settings. Nothing else is recorded.
+(function(){
+  function pad(n){ return (n<10?'0':'')+n; }
+  function isoWeek(d){ var t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); var day=t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-day); var y=t.getUTCFullYear(); var w=Math.ceil(((t-Date.UTC(y,0,1))/86400000+1)/7); return y+'-W'+pad(w); }
+  function go(){
+    try{
+      if(!window.firebase||!firebase.apps||!firebase.apps.length) return setTimeout(go,1500);
+      var id=localStorage.getItem('sb_device');
+      if(!id){ id='d'+Math.random().toString(36).slice(2,12)+Date.now().toString(36); localStorage.setItem('sb_device',id); }
+      var now=new Date(), day=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+      if(localStorage.getItem('sb_seen')===day) return;
+      var u={}; u['usage/days/'+day+'/'+id]=true; u['usage/weeks/'+isoWeek(now)+'/'+id]=true;
+      firebase.database().ref().update(u).then(function(){ localStorage.setItem('sb_seen',day); }).catch(function(){});
+    }catch(e){}
+  }
+  window.addEventListener('load',function(){ setTimeout(go,3000); });
+})();
+</script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 </body>
 </html>

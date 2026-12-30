@@ -1422,6 +1422,11 @@ BYE: Ohana, AIM
     <h2 style="font-size:32px;font-weight:900;color:var(--white);">Settings <span style="font-size:14px;font-weight:400;color:var(--muted);margin-left:8px;">Player view config</span></h2>
     <p style="font-size:13px;color:var(--muted);margin-top:4px;">Manage locations and Player of the Week — visible to players immediately. The stream link has its own <strong>Live Stream</strong> tab.</p>
   </div>
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card-header"><h3>📈 App usage</h3><button class="btn btn-sm" onclick="loadUsage()">Refresh</button></div>
+    <div id="usage-box" style="padding:4px 2px;font-size:13px;color:var(--muted);">Loading…</div>
+    <p style="font-size:11px;color:var(--muted);margin-top:8px;">Counts phones/browsers that opened SquadBox (player page). Anonymous — no names. Counting started Dec 29, 2026.</p>
+  </div>
   <div class="card" style="margin-bottom:1.5rem;border-color:#7c2d2d;">
     <div class="card-header"><h3>🛟 Data Tools</h3></div>
     <div class="card-body">
@@ -9891,6 +9896,30 @@ document.addEventListener('click', function(e){
 });
 
 // ── PAGE NAV ──
+
+// ── APP USAGE (active users) ──
+function _usPad(n){ return (n<10?'0':'')+n; }
+function _usWeek(d){ var t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); var day=t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-day); var y=t.getUTCFullYear(); var w=Math.ceil(((t-Date.UTC(y,0,1))/86400000+1)/7); return y+'-W'+_usPad(w); }
+function loadUsage(){
+  var box=document.getElementById('usage-box'); if(!box||!db) return;
+  box.textContent='Loading…';
+  var weeks=[], days=[], now=new Date();
+  for(var i=0;i<8;i++){ var d=new Date(now.getTime()-i*7*86400000); weeks.push(_usWeek(d)); }
+  for(var j=0;j<7;j++){ var dd=new Date(now.getTime()-j*86400000); days.push(dd.getFullYear()+'-'+_usPad(dd.getMonth()+1)+'-'+_usPad(dd.getDate())); }
+  Promise.all(weeks.map(function(w){ return db.ref('usage/weeks/'+w).once('value').then(function(s){ return s.numChildren(); }); }))
+  .then(function(wc){
+    return Promise.all(days.map(function(k){ return db.ref('usage/days/'+k).once('value').then(function(s){ return s.numChildren(); }); })).then(function(dc){ return [wc,dc]; });
+  }).then(function(r){
+    var wc=r[0], dc=r[1], max=Math.max.apply(null,wc.concat([1]));
+    var html='<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;">'
+      +'<div style="background:var(--dark3);border:1px solid #333;border-radius:8px;padding:10px 14px;"><div style="font-size:26px;font-weight:900;color:var(--white);">'+wc[0]+'</div><div style="font-size:11px;font-weight:700;letter-spacing:1px;">THIS WEEK</div></div>'
+      +'<div style="background:var(--dark3);border:1px solid #333;border-radius:8px;padding:10px 14px;"><div style="font-size:26px;font-weight:900;color:var(--white);">'+dc[0]+'</div><div style="font-size:11px;font-weight:700;letter-spacing:1px;">TODAY</div></div>'
+      +'<div style="background:var(--dark3);border:1px solid #333;border-radius:8px;padding:10px 14px;"><div style="font-size:26px;font-weight:900;color:var(--white);">'+wc[1]+'</div><div style="font-size:11px;font-weight:700;letter-spacing:1px;">LAST WEEK</div></div></div>'
+      +'<div style="font-size:11px;font-weight:700;letter-spacing:1px;margin-bottom:6px;">WEEKLY ACTIVE USERS · LAST 8 WEEKS</div>'
+      +wc.map(function(c,i){ return '<div style="display:flex;align-items:center;gap:8px;margin:3px 0;"><span style="width:70px;font-size:11px;">'+weeks[i]+'</span><span style="flex:1;background:#222;border-radius:4px;height:12px;"><span style="display:block;height:12px;border-radius:4px;background:var(--orange);width:'+Math.round(c/max*100)+'%;"></span></span><b style="width:36px;text-align:right;color:var(--white);">'+c+'</b></div>'; }).join('');
+    box.innerHTML=html;
+  }).catch(function(e){ box.textContent='Could not load usage ('+(e&&e.message||e)+').'; });
+}
 function showPage(p){
   document.querySelectorAll('.page').forEach(function(el){el.classList.remove('active');});
   document.querySelectorAll('.nav-tab').forEach(function(el){el.classList.remove('active');});
@@ -9898,6 +9927,7 @@ function showPage(p){
   var sub=(p==='teams'||p==='players')?p:null;     // Teams and Players are two tabs on one page
   document.getElementById('page-'+(sub?'teams':p)).classList.add('active');
   document.body.classList.toggle('on-track',p==='track');
+  if(p==='settings'){ try{ loadUsage(); }catch(e){} }
   var idx={setup:0,schedule:1,track:2,stream:3,threept:4,standings:5,games:6,teams:7,players:8,settings:9,photos:10,registrations:11}[p];
   var tabs=document.querySelectorAll('.nav-tab');
   if(tabs[idx]) tabs[idx].classList.add('active');
