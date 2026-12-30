@@ -110,13 +110,13 @@ var svg=document.getElementById('court');
 function blankPlay(){ return {id:'p'+Date.now().toString(36),name:'',full:false,showD:true,follow:true,steps:[{pos:JSON.parse(JSON.stringify(START)),ball:'o1',lines:[]}]}; }
 function el(tag,attrs,parent){ var e=document.createElementNS(NS,tag); for(var k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; }
 function snap(){ hist.push(JSON.stringify({P:P,cur:cur})); if(hist.length>60) hist.shift(); updateButtons(); }
-function undo(){ if(!hist.length) return; var h=JSON.parse(hist.pop()); P=h.P; cur=h.cur; render(); }
+function undo(){ if(playing) stopPlay(); if(!hist.length) return; var h=JSON.parse(hist.pop()); P=h.P; cur=h.cur; render(); }
 function S(){ return P.steps[cur]; }
 function isMove(l){ return l.type==='cut'||l.type==='dribble'||l.type==='screen'; }
 // Auto defense: each X stays between his man (X1 on 1, X2 on 2…) and the basket
 function guard(o){ var dx=250-o[0], dy=52.5-o[1], d=Math.hypot(dx,dy)||1, g=Math.min(42,d*0.45); return [Math.round(o[0]+dx/d*g), Math.round(o[1]+dy/d*g)]; }
 function withD(pos){ if(!P.follow) return pos; var q={}; for(var k in pos) q[k]=pos[k]; IDS_O.forEach(function(id,i){ q[IDS_X[i]]=guard(pos[id]); }); return q; }
-function toggleFollow(){ snap(); if(P.follow){ P.steps.forEach(function(st){ var q=withD(st.pos); IDS_X.forEach(function(x){ st.pos[x]=q[x]; }); st.lines=st.lines.filter(function(l){ return true; }); }); } else { P.steps.forEach(function(st){ st.lines=st.lines.filter(function(l){ return !(l.from&&l.from[0]==='x'); }); }); } P.follow=!P.follow; flash(P.follow?'Defense follows the offense — each X stays with his man.':'Manual defense — drag the X\'s yourself.'); render(); }
+function toggleFollow(){ if(playing) stopPlay(); snap(); if(P.follow){ P.steps.forEach(function(st){ var q=withD(st.pos); IDS_X.forEach(function(x){ st.pos[x]=q[x]; }); st.lines=st.lines.filter(function(l){ return true; }); }); } else { P.steps.forEach(function(st){ st.lines=st.lines.filter(function(l){ return !(l.from&&l.from[0]==='x'); }); }); } P.follow=!P.follow; flash(P.follow?'Defense follows the offense — each X stays with his man.':'Manual defense — drag the X\'s yourself.'); render(); }
 
 // ── COURT ──
 function drawHalf(g,flip){
@@ -224,7 +224,8 @@ function hitToken(p,onlyO){
   return best;
 }
 function segDist(p,a,b){ var dx=b[0]-a[0], dy=b[1]-a[1], l=dx*dx+dy*dy, t=l?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l)):0; return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy); }
-function hitLine(p){ var ls=S().lines; for(var i=ls.length-1;i>=0;i--){ var q=ls[i].pts; for(var j=1;j<q.length;j++) if(segDist(p,q[j-1],q[j])<16) return i; } return -1; }
+function shotPts(q){ var a=q[0], b=q[q.length-1], mx=(a[0]+b[0])/2, my=(a[1]+b[1])/2, dx=b[0]-a[0], dy=b[1]-a[1], n=Math.hypot(dx,dy)||1, c=[mx-dy/n*40,my+dx/n*40], out=[]; for(var t=0;t<=1.001;t+=0.1){ out.push([(1-t)*(1-t)*a[0]+2*(1-t)*t*c[0]+t*t*b[0],(1-t)*(1-t)*a[1]+2*(1-t)*t*c[1]+t*t*b[1]]); } return out; }
+function hitLine(p){ var ls=S().lines; for(var i=ls.length-1;i>=0;i--){ var q=ls[i].type==='shot'?shotPts(ls[i].pts):ls[i].pts; for(var j=1;j<q.length;j++) if(segDist(p,q[j-1],q[j])<16) return i; } return -1; }
 function clampP(p){ return [Math.max(10,Math.min(490,p[0])),Math.max(10,Math.min((P.full?940:470)-10,p[1]))]; }
 
 svg.addEventListener('pointerdown',function(e){
@@ -269,15 +270,15 @@ function after(st){ // where everyone ends up once this step's lines are run
   st.lines.forEach(function(l){ if(l.type==='shot' && l.from===ball) ball=null; });
   return {pos:pos,ball:ball};
 }
-function addStep(){
+function addStep(){ if(playing) stopPlay();
   if(!S().lines.length){ flash('Draw at least one cut, pass, dribble or screen first.'); return; }
   if(P.steps.length>=20){ flash('Plays can have up to 20 steps.'); return; }
   snap(); var a=after(S()); P.steps.splice(cur+1,0,{pos:a.pos,ball:a.ball,lines:[]}); cur++; render();
 }
-function goStep(d){ var n=cur+d; if(n<0||n>=P.steps.length) return; cur=n; render(); }
-function delStep(){ if(P.steps.length<2) return; snap(); P.steps.splice(cur,1); cur=Math.max(0,cur-1); render(); }
-function clearStep(){ if(!S().lines.length) return; snap(); S().lines=[]; render(); }
-function toggleCourt(){ snap(); P.full=!P.full; if(!P.full) P.steps.forEach(function(s){ for(var k in s.pos) s.pos[k][1]=Math.min(460,s.pos[k][1]); s.lines.forEach(function(l){ l.pts.forEach(function(q){ q[1]=Math.min(460,q[1]); }); }); }); render(); }
+function goStep(d){ if(playing) stopPlay(); var n=cur+d; if(n<0||n>=P.steps.length) return; cur=n; render(); }
+function delStep(){ if(playing) stopPlay(); if(P.steps.length<2) return; snap(); P.steps.splice(cur,1); cur=Math.max(0,cur-1); render(); }
+function clearStep(){ if(playing) stopPlay(); if(!S().lines.length) return; snap(); S().lines=[]; render(); }
+function toggleCourt(){ if(playing) stopPlay(); snap(); P.full=!P.full; if(!P.full) P.steps.forEach(function(s){ for(var k in s.pos) s.pos[k][1]=Math.min(460,s.pos[k][1]); s.lines.forEach(function(l){ l.pts.forEach(function(q){ q[1]=Math.min(460,q[1]); }); }); }); render(); }
 function toggleD(){ P.showD=!P.showD; render(); }
 
 // ── RUN THE PLAY ──
@@ -295,7 +296,7 @@ function startPlay(){
     for(var id in st.pos){ var ln=st.lines.filter(function(l){ return l.from===id && isMove(l); })[0];
       pos[id]=ln?along(ln.pts,e):[st.pos[id][0]+(target[id][0]-st.pos[id][0])*e, st.pos[id][1]+(target[id][1]-st.pos[id][1])*e]; }
     var pass=st.lines.filter(function(l){ return l.type==='pass'&&l.from===st.ball; })[0], ballAt=null;
-    if(pass){ var pt2=Math.max(0,Math.min(1,(t-.45)/.4)); if(pt2>0&&pt2<1) ballAt=along(pass.pts,pt2); else { var holder=pt2>=1?(P.steps[i+1]?P.steps[i+1].ball:after(st).ball):st.ball; ballAt=[pos[holder][0]+15,pos[holder][1]-15]; } }
+    if(pass){ var pt2=Math.max(0,Math.min(1,(t-.45)/.4)); var rcv=after(st).ball; if(pt2>0&&pt2<1){ var pa=pos[pass.from], pb=pos[rcv]||pass.pts[pass.pts.length-1]; ballAt=[pa[0]+(pb[0]-pa[0])*pt2, pa[1]+(pb[1]-pa[1])*pt2]; } else { var holder=pt2>=1?(P.steps[i+1]?P.steps[i+1].ball:after(st).ball):st.ball; ballAt=[pos[holder][0]+15,pos[holder][1]-15]; } }
     var shot=st.lines.filter(function(l){ return l.type==='shot'; })[0]; ballR=8;
     if(shot){ var sh=(pass?after({pos:st.pos,ball:st.ball,lines:st.lines.filter(function(l){ return l.type!=='shot'; })}).ball:st.ball);
       if(shot.from===sh){ var st2=Math.max(0,Math.min(1,(t-(pass?.8:.45))/(pass?.2:.45)));
@@ -311,12 +312,12 @@ function startPlay(){
 function allPlays(){ try{ return JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){ return []; } }
 function setPlays(a){ try{ localStorage.setItem(KEY,JSON.stringify(a)); return true; }catch(e){ return false; } }
 document.getElementById('pname').addEventListener('input',function(){ P.name=this.value.slice(0,40); });
-function savePlay(){
+function savePlay(){ if(playing) stopPlay();
   if(!P.name.trim()){ P.name='Play '+(allPlays().length+1); document.getElementById('pname').value=P.name; }
   var a=allPlays().filter(function(x){ return x.id!==P.id; }); P.saved=Date.now(); a.unshift(JSON.parse(JSON.stringify(P)));
   flash(setPlays(a.slice(0,100))?'Saved “'+P.name+'” on this phone.':'Could not save — storage is full.');
 }
-function openList(){
+function openList(){ if(playing) stopPlay();
   var a=allPlays(), o=document.createElement('div'); o.className='ov'; o.id='lst'; o.onclick=function(e){ if(e.target===o) o.remove(); };
   var box=document.createElement('div'); box.className='ovb'; box.innerHTML='<h2>My plays</h2>'; o.appendChild(box);
   if(!a.length){ var p=document.createElement('p'); p.className='muted'; p.textContent='No saved plays yet. Draw one and tap Save.'; box.appendChild(p); }
@@ -331,7 +332,7 @@ function openList(){
   var c=document.createElement('button'); c.className='btn'; c.style.width='100%'; c.style.marginTop='12px'; c.textContent='Close'; c.onclick=function(){ o.remove(); }; box.appendChild(c);
   document.body.appendChild(o);
 }
-function newPlay(){ if(!confirm('Start a new play? Unsaved changes to this one will be lost.')) return; P=blankPlay(); cur=0; hist=[]; render(); }
+function newPlay(){ if(playing) stopPlay(); if(!confirm('Start a new play? Unsaved changes to this one will be lost.')) return; P=blankPlay(); cur=0; hist=[]; render(); }
 function enc(o){ return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
 function dec(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; return JSON.parse(decodeURIComponent(escape(atob(s)))); }
 function sharePlay(){
@@ -357,14 +358,20 @@ function clean(o){ // never trust a shared link: rebuild the play from checked v
 
 // ── BOOT ──
 P=blankPlay();
-if(/^#p=/.test(location.hash)){
+function loadShared(){
+  if(!/^#p=/.test(location.hash)) return false;
+  var ok=false;
   try{ var o=dec(location.hash.slice(3));
     var c=clean({name:o.n,full:o.f,follow:o.d!==0,steps:(o.s||[]).map(function(st){ return {pos:st.p,ball:st.b,lines:(st.l||[]).map(function(l){ return {type:l[0],from:l[1],pts:l[2]}; })}; })});
-    if(c){ P=c; setTimeout(function(){ flash('Shared play loaded — tap Run play, or Save to keep it.'); },300); }
+    if(c){ if(playing) stopPlay(); P=c; cur=0; hist=[]; ok=true; }
   }catch(e){}
   history.replaceState(null,'',location.pathname);
+  return ok;
 }
+var _shared=loadShared();
+window.addEventListener('hashchange',function(){ if(loadShared()){ render(); flash('Shared play loaded — tap Run play, or Save to keep it.'); } });
 renderTools(); render();
+if(_shared) setTimeout(function(){ flash('Shared play loaded — tap Run play, or Save to keep it.'); },300);
 </script>
 </body>
 </html>
