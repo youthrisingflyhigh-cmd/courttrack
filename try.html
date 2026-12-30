@@ -98,6 +98,7 @@ tr.tot td{font-weight:800;color:#fff;border-top:1px solid #333;}
 
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script>
 // ─────────────────────────────────────────────────────────────
 // SquadBox free trial.
@@ -120,6 +121,7 @@ try{
   db=firebase.app().database('https://squadbox-trials.firebaseio.com'); // separate from the league's database
 }catch(e){}
 
+var PAGE_T=Date.now(); // bot check: real people take more than a few seconds to fill the form
 var KEY='sbtry_v1', TTL=24*3600*1000, MAX_GAMES=3;
 var COLORS=['#FF5C00','#3b82f6','#22c55e','#ef4444','#a855f7','#eab308','#14b8a6','#ec4899','#f5f5f5','#64748b'];
 var S=null, view='home', curGame=null, selTeam=0, selPlayer=null, tick=null;
@@ -148,6 +150,7 @@ function renderStart(){
    +'<label>Sport</label><select id="su-sport">'+SPORT_ORDER.map(function(k){ return '<option value="'+k+'">'+SPORTS[k].icon+' '+SPORTS[k].name+'</option>'; }).join('')+'</select>'
    +'<label>League or team name</label><input id="su-league" maxlength="100">'
    +'<label>Type</label><select id="su-type"><option>Adult league</option><option>Adult team</option><option>AAU / club team</option><option>High school team</option><option>Rec / city league</option><option>Other</option></select>'
+   +'<input id="su-web" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">'
    +'<div class="err" id="su-err"></div>'
    +'<button class="btn go block" id="su-go" onclick="signup()">Start free trial</button>'
    +'<p class="muted" style="font-size:11px;margin:10px 0 0;">We use your sign-up to reach out about SquadBox and to see how the trial gets used (games and stats entered — never your players\' names). Your teams and games stay on your phone and are deleted after 24 hours.</p></div>');
@@ -163,10 +166,16 @@ function signup(){
     S={who:{name:d.name,email:d.email,league:d.league},sport:d.sport,trialId:id||null,started:Date.now(),expires:Date.now()+TTL,teams:[],games:[],requested:false};
     save(); renderSetup();
   }
-  if(!db){ start(null); return; }
+  // Bots: filled the hidden field or submitted too fast → let them "start" but save nothing
+  var hp=document.getElementById('su-web');
+  if(!db || (hp&&hp.value) || Date.now()-PAGE_T<3000){ start(null); return; }
   var rec={name:d.name,email:d.email,league:d.league,type:d.type,sport:d.sport,t:d.t,games:0,finished:0,events:0,lastActive:d.t};
-  var ref=db.ref('trials').push();
-  ref.set(rec).then(function(){ start(ref.key); }).catch(function(){ start(null); }); // a failed save never blocks the trial
+  // Each phone gets an invisible anonymous ID; the database allows one sign-up per ID every 10 minutes
+  firebase.auth().signInAnonymously().then(function(c){
+    var uid=c.user.uid, key=db.ref('trials').push().key, u={};
+    rec.uid=uid; u['trials/'+key]=rec; u['limits/'+uid]=firebase.database.ServerValue.TIMESTAMP;
+    return db.ref().update(u).then(function(){ start(key); });
+  }).catch(function(){ start(null); }); // a failed save never blocks the trial
 }
 
 // ── USAGE REPORTING (counts only) ──

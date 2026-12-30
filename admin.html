@@ -9915,7 +9915,7 @@ function loadTrials(){
   function e(x){ return (x==null?'':String(x)).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
   function ago(t){ if(!t) return ''; var m=Math.round((Date.now()-t)/60000); return m<60?m+'m ago':m<1440?Math.round(m/60)+'h ago':Math.round(m/1440)+'d ago'; }
   firebase.app().database('https://squadbox-trials.firebaseio.com').ref('trials').once('value').then(function(s){
-    var rows=[]; s.forEach(function(c){ rows.push(c.val()||{}); });
+    var rows=[]; s.forEach(function(c){ var v=c.val()||{}; v._k=c.key; rows.push(v); });
     rows.sort(function(a,b){ return (b.t||0)-(a.t||0); });
     if(!rows.length){ box.innerHTML='No trial sign-ups yet.'; return; }
     var used=rows.filter(function(r){ return (r.games||0)>0; }).length, fin=rows.filter(function(r){ return (r.finished||0)>0; }).length;
@@ -9924,21 +9924,29 @@ function loadTrials(){
       +(function(){ var c={}; rows.forEach(function(r){ var k=r.sport||'basketball'; c[k]=(c[k]||0)+1; }); return '<div style="font-size:12px;margin-bottom:10px;">By sport: '+Object.keys(c).sort(function(a,b){ return c[b]-c[a]; }).map(function(k){ return '<b style="color:var(--white);">'+k+'</b> '+c[k]; }).join(' · ')+'</div>'; })()
       +rows.map(function(r){ return '<div style="border-top:1px solid #2a2a2a;padding:8px 0;"><b style="color:var(--white);">'+e(r.league)+'</b> · '+e(r.type||'')+' · '+e(({basketball:'🏀 Basketball',baseball:'⚾ Baseball/Softball',soccer:'⚽ Soccer',football:'🏈 Football',hockey:'🏒 Hockey'})[r.sport||'basketball']||r.sport)
         +'<br>'+e(r.name)+' · <a href="mailto:'+e(r.email)+'" style="color:var(--orange);">'+e(r.email)+'</a>'
-        +'<br><span style="color:var(--light);">'+(r.games||0)+' games · '+(r.finished||0)+' finished · '+(r.events||0)+' stats entered</span> · signed up '+(r.t?new Date(r.t).toLocaleDateString():'')+' · last active '+ago(r.lastActive)+'</div>'; }).join('');
+        +'<br><span style="color:var(--light);">'+(r.games||0)+' games · '+(r.finished||0)+' finished · '+(r.events||0)+' stats entered</span> · signed up '+(r.t?new Date(r.t).toLocaleDateString():'')+' · last active '+ago(r.lastActive)+' <button class="btn btn-sm" style="margin-left:6px;padding:2px 8px;" onclick="delSbx(\'trials\',\''+r._k+'\',this)">Delete</button></div>'; }).join('');
   }).catch(function(err){ box.textContent='Could not load trials ('+(err&&err.message||err)+').'; });
 }
 
+function delSbx(path,key,btn){
+  if(!/^[-\w]+$/.test(key)) return;
+  if(!confirm('Delete this '+(path==='trials'?'trial sign-up':'request')+'? This can\'t be undone.')) return;
+  btn.disabled=true;
+  firebase.app().database('https://squadbox-trials.firebaseio.com').ref(path+'/'+key).remove()
+    .then(function(){ if(path==='trials') loadTrials(); else loadInterest(); })
+    .catch(function(err){ btn.disabled=false; alert('Could not delete ('+(err&&err.message||err)+')'); });
+}
 function loadInterest(){
   var box=document.getElementById('interest-box'); if(!box||!db) return;
   function e(x){ return (x==null?'':String(x)).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
   firebase.app().database('https://squadbox-trials.firebaseio.com').ref('interest').once('value').then(function(s){
-    var rows=[]; s.forEach(function(c){ rows.push(c.val()||{}); });
+    var rows=[]; s.forEach(function(c){ var v=c.val()||{}; v._k=c.key; rows.push(v); });
     rows.sort(function(a,b){ return (b.t||0)-(a.t||0); });
     if(!rows.length){ box.innerHTML='No requests yet.'; return; }
     box.innerHTML='<div style="font-size:26px;font-weight:900;color:var(--white);">'+rows.length+' <span style="font-size:12px;font-weight:700;color:var(--muted);letter-spacing:1px;">REQUESTS</span></div>'
       +rows.map(function(r){ return '<div style="border-top:1px solid #2a2a2a;padding:8px 0;"><b style="color:var(--white);">'+e(r.league)+'</b> · '+e(r.type)+' · '+e(r.size)+' teams'+(r.city?' · '+e(r.city):'')
         +'<br>'+e(r.name)+' · <a href="mailto:'+e(r.email)+'" style="color:var(--orange);">'+e(r.email)+'</a> · '+(r.t?new Date(r.t).toLocaleDateString():'')
-        +(r.note?'<br><span style="color:var(--light);">'+e(r.note)+'</span>':'')+'</div>'; }).join('');
+        +(r.note?'<br><span style="color:var(--light);">'+e(r.note)+'</span>':'')+' <button class="btn btn-sm" style="margin-left:6px;padding:2px 8px;" onclick="delSbx(\'interest\',\''+r._k+'\',this)">Delete</button></div>'; }).join('');
   }).catch(function(err){ box.textContent='Could not load requests ('+(err&&err.message||err)+').'; });
 }
 

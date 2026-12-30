@@ -4544,6 +4544,7 @@ setTimeout(loadPlayerPhotos,700);
 // (admins only can read it) so the league can tally demand.
 function openSbxInterest(){
   if(document.getElementById('sbx-ov')) return;
+  window._sbxOpened=Date.now();
   var o=document.createElement('div'); o.className='sbx-ov'; o.id='sbx-ov';
   o.onclick=function(e){ if(e.target===o) o.remove(); };
   o.innerHTML='<div class="sbx-box"><h3>Get SquadBox for your league</h3>'
@@ -4555,6 +4556,7 @@ function openSbxInterest(){
     +'<label>How many teams?</label><select id="sbx-size"><option>1</option><option>2–5</option><option>6–10</option><option>11–25</option><option>25+</option></select>'
     +'<label>City</label><input id="sbx-city" maxlength="60">'
     +'<label>Anything else? (optional)</label><textarea id="sbx-note" rows="2" maxlength="400"></textarea>'
+    +'<input id="sbx-web" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">'
     +'<div id="sbx-msg" style="font-size:13px;margin-top:8px;color:#ef4444;"></div>'
     +'<div class="sbx-row"><button onclick="document.getElementById(\'sbx-ov\').remove()">Cancel</button><button class="go" id="sbx-send" onclick="sendSbxInterest()">Send request</button></div></div>';
   document.body.appendChild(o);
@@ -4567,6 +4569,8 @@ function sendSbxInterest(){
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)){ m.textContent='Please add a valid email.'; return; }
   try{ if(localStorage.getItem('sb_interest_sent')){ m.style.color='var(--green)'; m.textContent='Thanks — we already have your request.'; return; } }catch(e){}
   var b=document.getElementById('sbx-send'); b.disabled=true; b.textContent='Sending…';
+  var hp=document.getElementById('sbx-web');
+  if((hp&&hp.value) || Date.now()-(window._sbxOpened||0)<3000){ document.querySelector('#sbx-ov .sbx-box').innerHTML='<h3>Thanks! 🙌</h3><div class="sbx-row"><button class="go" onclick="document.getElementById(\'sbx-ov\').remove()">Done</button></div>'; return; } // bot: drop silently
   firebase.app().database('https://squadbox-trials.firebaseio.com').ref('interest').push(d).then(function(){
     try{ localStorage.setItem('sb_interest_sent','1'); }catch(e){}
     document.querySelector('#sbx-ov .sbx-box').innerHTML='<h3>Thanks! 🙌</h3><p>We got your request for <b style="color:#fff;">'+d.league.replace(/</g,'&lt;')+'</b>. We\'ll email you when SquadBox opens to more leagues.</p><div class="sbx-row"><button class="go" onclick="document.getElementById(\'sbx-ov\').remove()">Done</button></div>';
