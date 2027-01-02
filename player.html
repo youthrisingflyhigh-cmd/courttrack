@@ -265,6 +265,9 @@ tr:hover td{background:rgba(255,255,255,0.025);}
   .nav-tabs-desktop{display:none;}
   .hamburger-btn{display:flex;}
   nav{height:56px;flex-wrap:nowrap;}
+  /* stop above the bottom tab bar and scroll, so every item is reachable */
+  .mobile-menu{max-height:calc(100dvh - 56px - 66px - env(safe-area-inset-bottom));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+  .mobile-tab{flex-shrink:0;}
 }
 @media(min-width:769px){
   .hamburger-btn{display:none;}
@@ -1062,7 +1065,7 @@ function closeMenu(){
 }
 // Close menu when tapping outside
 document.addEventListener('click', function(e){
-  if(!e.target.closest('nav') && !e.target.closest('.mobile-menu')){
+  if(!e.target.closest('nav') && !e.target.closest('.mobile-menu') && !e.target.closest('.btab[data-tab="more"]')){
     closeMenu();
   }
 });
