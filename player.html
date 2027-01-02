@@ -580,7 +580,6 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
     <button class="nav-tab" onclick="showTab('playerstats')">Player Stats</button>
     <button class="nav-tab" onclick="showTab('locations')">Locations</button>
     <button class="nav-tab" onclick="showTab('openruns')">Open Runs</button>
-    <button class="nav-tab" onclick="showTab('chat')">Chat / Stream</button>
     <a class="nav-tab" href="playbook.html" style="text-decoration:none;">Playbook</a>
   </div>
   <!-- Mobile hamburger -->
@@ -609,7 +608,6 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
   <button class="mobile-tab" onclick="showTab('playerstats');closeMenu()">Player Stats</button>
   <button class="mobile-tab" onclick="showTab('locations');closeMenu()">Locations</button>
   <button class="mobile-tab" onclick="showTab('openruns');closeMenu()">🏀 Open Runs</button>
-  <button class="mobile-tab" onclick="showTab('chat');closeMenu()">Chat / Stream</button>
   <a class="mobile-tab" href="playbook.html" style="text-decoration:none;">📋 Playbook &amp; Whiteboard</a>
   <button class="mobile-tab" id="mnav-past" style="display:none;" onclick="showTab('pastseasons');closeMenu()">Past Seasons</button>
   <a class="mobile-tab" href="try.html" style="text-decoration:none;">Try SquadBox free</a>
@@ -754,7 +752,7 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
 
 <!-- LIVE -->
 
-<div class="page" id="tab-live"><div id="live-stream-host" style="display:none"></div><div id="live-main"><div class="loading">🏀 Loading…</div></div></div>
+<div class="page" id="tab-live"><div id="live-stream-host" style="display:none"></div><div id="live-main"><div class="loading">🏀 Loading…</div></div><div class="ch-wrap" id="chat-main" style="margin-top:1.5rem;"></div></div>
 
 <!-- SCORES -->
 <div class="page" id="tab-scores"><div class="loading">Loading scores…</div></div>
@@ -858,7 +856,7 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
   <div id="pastseasons-list"><div style="color:var(--muted);font-size:13px;">Loading…</div></div>
 </div>
 
-<div class="page" id="tab-chat"><div class="ch-wrap" id="chat-main"><div class="loading">Loading…</div></div>
+<div class="page" id="tab-chat">
   <!-- LIVE STREAM SECTION -->
   <div class="stream-card" style="max-width:860px;margin:1.5rem auto;">
     <div class="stream-header">
@@ -1126,7 +1124,7 @@ function renderChat(){ chLoadUser(); chAttach(); chRender(); }
 
 function chRender(){
   var host=document.getElementById('chat-main'); if(!host) return;
-  if(currentTab!=='chat' && !host.querySelector('#ch-list')) return;
+  if(currentTab!=='live' && !host.querySelector('#ch-list')) return;   // chat lives under the Live tab
   if(!CH.enabled){ CH.shell=''; host.innerHTML='<div class="ch-card"><h3>💬 League Chat</h3><div class="ch-muted">Chat isn\'t open yet. Check back soon.</div></div>'; return; }
   if(!CH.user){ chRenderJoin(host); return; }
   var me=CH.user, key=_chSafe(me);
@@ -4724,6 +4722,7 @@ function loadBoxScore(){
 // ── MY STATS (Player Lookup) ──
 
 function showTab(t){
+  if(t==='chat') t='live';   // Chat / Stream moved under Live: old links still land in the right place
   try{ if(window.gtag) gtag('event','page_view',{page_title:'SquadBox · '+t,page_location:location.origin+location.pathname+'#'+t}); }catch(e){}
   currentTab=t;
   document.querySelectorAll('.page').forEach(function(el){el.classList.remove('active');});
@@ -4732,7 +4731,7 @@ function showTab(t){
   document.getElementById('tab-'+t).classList.add('active');
   document.querySelectorAll('.nav-tab,.mobile-tab').forEach(function(el){ var oc=el.getAttribute('onclick')||''; if(oc.indexOf("showTab('"+t+"')")>=0) el.classList.add('active'); });
   if(t==='home')        renderHome();
-  if(t==='live')        renderLive();
+  if(t==='live')        { renderLive(); renderChat(); }
   if(t==='scores')      renderScores();
   if(t==='film')        renderFilm();
   if(t==='schedule')    renderSchedule();
