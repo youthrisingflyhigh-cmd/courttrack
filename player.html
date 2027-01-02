@@ -752,7 +752,7 @@ nav{border-bottom:1px solid rgba(201,168,76,0.25);}
 
 <!-- LIVE -->
 
-<div class="page" id="tab-live"><div id="live-stream-host" style="display:none"></div><div id="live-main"><div class="loading">🏀 Loading…</div></div><div class="ch-wrap" id="chat-main" style="margin-top:1.5rem;"></div></div>
+<div class="page" id="tab-live"><div id="live-stream-host"><div class="stream-card" style="max-width:860px;margin:0 auto 1.5rem;"><div class="stream-header"><span class="live-dot"></span><h3>Live Stream</h3></div><div class="stream-body"><div class="stream-placeholder"><div class="sp-icon">📺</div><p>No game streaming right now. When a game goes live, it plays here.</p></div></div></div></div><div id="live-main"><div class="loading">🏀 Loading…</div></div><div class="ch-wrap" id="chat-main" style="margin-top:1.5rem;"></div></div>
 
 <!-- SCORES -->
 <div class="page" id="tab-scores"><div class="loading">Loading scores…</div></div>
@@ -4517,10 +4517,11 @@ function lsvVisibility(){
     if(s.getAttribute('data-on')==='1'){ s.src='about:blank'; s.removeAttribute('data-on'); _lsv.loaded=false; }
   }
 }
+var LSV_PLACEHOLDER='<div class="stream-card" style="max-width:860px;margin:0 auto 1.5rem;"><div class="stream-header"><span class="live-dot"></span><h3>Live Stream</h3></div><div class="stream-body"><div class="stream-placeholder"><div class="sp-icon">📺</div><p>No game streaming right now. When a game goes live, it plays here.</p></div></div></div>';
 function applyStream(){
   var host=document.getElementById('live-stream-host'); if(!host) return;
   var url=(streamCfg.url||'').trim(), embed=url?lsvEmbedUrl(url):null;
-  if(!embed){ _lsv.url=''; _lsv.embed=''; _lsv.loaded=false; host.style.display='none'; host.innerHTML=''; document.body.classList.remove('lsv-lock'); return; }
+  if(!embed){ _lsv.url=''; _lsv.embed=''; _lsv.loaded=false; host.style.display='block'; host.innerHTML=LSV_PLACEHOLDER; document.body.classList.remove('lsv-lock'); return; }   // empty screen until a stream is set
   host.style.display='block';
   if(_lsv.url!==url || !document.getElementById('lsv-video')){
     _lsv.url=url; _lsv.embed=embed; _lsv.loaded=false;
